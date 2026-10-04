@@ -31,6 +31,7 @@ public:
 
 	// Script API
 	virtual void SetTargetPos(const springai::AIFloat3& pos) override;
+	void SetRoute(const std::vector<springai::AIFloat3>&& waypoints);
 
 	void SetMaxPower(float power) { maxPower = power * powerMod; }
 //	void SetWantedTarget(CEnemyInfo* enemy) { SetTarget(enemy); }
@@ -57,6 +58,8 @@ private:
 	FightType promote;
 	float maxPower;
 	springai::AIFloat3 foundPos;  // result of FindTarget
+
+	bool isRouteScripted = false;
 };
 
 } // namespace circuit

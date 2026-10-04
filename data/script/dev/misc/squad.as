@@ -138,6 +138,11 @@ class Squad {
 		taskF.isEndPosOnly = pathParams.useEndPos;
 	}
 
+	void SetRoute(const array<AIFloat3>& in waypoints) {
+		if (task.GetType() == Task::Type::FIGHTER && cast<IFighterTask>(task).GetFightType() == Task::FightType::DEFEND)
+			cast<CDefendTask>(task).SetRoute(waypoints);
+	}
+
 	Id id;
 	Request@ req;
 	IUnitTask@ task = null;  // military IFighterTask
@@ -600,6 +605,27 @@ class Manager {
 		return true;
 	}
 
+	// Invoked by LuaMsg::Manager::SquadRoute
+	bool SetSquadRoute(const array<string>& in posValues) {
+		if (selSquad is null)
+			return false;
+
+		// posValues contains "<x1>;<z1>;<x2>;<z2>;<x3>;<z3>" array
+		array<AIFloat3> waypoints;
+		uint len = posValues.length() / 2;
+		waypoints.reserve(len);
+		for (uint i = 0; i < len; ++i) {
+			const float x = parseFloat(posValues[i * 2 + 0]);
+			const float z = parseFloat(posValues[i * 2 + 1]);
+			waypoints.insertLast(AIFloat3(x, 0.f, z));
+		}
+		selSquad.SetRoute(waypoints);
+		return true;
+	}
+
+	/*
+	 * Internal helpers
+	 */
 	void ClearBuildTaskToReq(Id taskId) {
 		buildTaskToReq.erase(taskId);
 	}

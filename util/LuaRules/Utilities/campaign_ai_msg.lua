@@ -44,6 +44,7 @@ local topic = {
 	SQUAD_PARAMS = 214,
 	SQUAD_PATH_PARAMS = 215,
 	SQUAD_ESCORT = 216,
+	SQUAD_ROUTE = 217,
 }
 
 local parameter = {

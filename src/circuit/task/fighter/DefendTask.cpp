@@ -16,6 +16,7 @@
 #include "terrain/path/QueryPathMulti.h"
 #include "unit/action/FightAction.h"
 #include "unit/action/MoveAction.h"
+#include "unit/action/RouteAction.h"
 #include "unit/action/SupportAction.h"
 #include "unit/enemy/EnemyUnit.h"
 #include "unit/CircuitUnit.h"
@@ -169,6 +170,10 @@ void CDefendTask::Update()
 		}
 	}
 
+	if (isRouteScripted) {
+		return;
+	}
+
 	/*
 	 * Update target
 	 */
@@ -216,6 +221,26 @@ void CDefendTask::SetTargetPos(const AIFloat3& pos)
 {
 	targetPos = pos;
 	position = pos;
+}
+
+void CDefendTask::SetRoute(const std::vector<AIFloat3>&& waypoints)
+{
+	isRouteScripted = !waypoints.empty();
+	if (!isRouteScripted) {
+		return;
+	}
+	CPathFinder* pathfinder = manager->GetCircuit()->GetPathfinder();
+	pPath = std::make_shared<CPathInfo>();
+	for (const AIFloat3& pos : waypoints) {
+		pPath->PushPos(pos, pathfinder);
+	}
+	for (CCircuitUnit* unit : units) {
+		unit->ClearAct();  // FIXME: removes DGun action
+		CRouteAction* routeAct = new CRouteAction(unit, SQUARE_SIZE * 32);
+		routeAct->SetPath(pPath, lowestSpeed);
+		routeAct->InitPathIterator();
+		unit->PushTravelAct(routeAct);
+	}
 }
 
 void CDefendTask::Merge(ISquadTask* task)

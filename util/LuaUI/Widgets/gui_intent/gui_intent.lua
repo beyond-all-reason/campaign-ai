@@ -416,7 +416,7 @@ function widget:SendTaskSupport()
     end
 end
 
-function widget:SetPathParamThreat()
+function widget:SetPathParam()
     if dm_handle.selectedWave then
         local msg = aiMsg.MsgBuilder.new()
             :cmdValue(aiMsg.Topic.SQUAD_ID, dm_handle.selectedWave)
@@ -430,7 +430,7 @@ function widget:SetPathParamThreat()
         Spring.SendSkirmishAIMessage(teamID, msg)
     end
 end
-function widget:ClearPathParamThreat()
+function widget:ClearPathParam()
     if dm_handle.selectedWave then
         local msg = aiMsg.MsgBuilder.new()
             :cmdValue(aiMsg.Topic.SQUAD_ID, dm_handle.selectedWave)
@@ -443,6 +443,14 @@ function widget:ClearPathParamThreat()
             :toString()
         Spring.SendSkirmishAIMessage(teamID, msg)
     end
+end
+function widget:SetRoute()
+    local msg = aiMsg.MsgBuilder.new()
+        :cmdValue(aiMsg.Topic.SQUAD_ID, squadID1)
+--         :cmdArray(aiMsg.Topic.SQUAD_ROUTE, {3577, 3004, 689, 2462, 5321, 5886, 5268, 1777, 2808, 869, 1606, 4979})
+        :cmdArray(aiMsg.Topic.SQUAD_ROUTE, {5092, 497, 1069, 2199, 5036, 4831})
+        :toString()
+    Spring.SendSkirmishAIMessage(teamID, msg)
 end
 
 function widget:SendDozenSquads()
