@@ -38,6 +38,7 @@ enum EBaseState {
 class BaseRegion {
 	BaseRegion(Id p_id) {
 		id = p_id;
+		@plan = BuildPlan();
 		@plan.region = this;
 	}
 
@@ -50,21 +51,17 @@ class BaseRegion {
 	}
 
 	void Clear() {
-		@plan.region = null;
+		if (plan !is null) {
+			@plan.region = null;
+			@plan = null;
+		}
 		ClearZone();
 	}
 
-	// Required by AATC set<MyClass@> and map<MyClass@, V>
-	int opCmp(const BaseRegion& in other) const {
-		if (this.id < other.id) return -1;
-		if (this.id > other.id) return 1;
-		return 0;
-	}
-
 	Id id;
-	EBaseState state;
+	EBaseState state = EBaseState::ACTIVE;
 	// optional plan
-	BuildPlan plan;
+	BuildPlan@ plan;
 	// optional region config
 	CPolygon@ poly;  // border
 	uint16 allowedMask = 0;  // allowed struct types within border
@@ -122,6 +119,22 @@ class ConditionClosure {
 }
 
 class Manager {
+	// Invoked by Main::AiRelease
+	void Release() {
+		for (auto it = regions.begin(); it++;) {
+			BaseRegion@ region = it.current_value();
+			ClearBuildPlan(region.plan);
+			region.Clear();
+		}
+		regions.clear();
+		unfinishedPlans.clear();
+		taskToBuildTask.clear();
+		unitToBuildTask.clear();
+		taskToRegion.clear();
+		unitToRegion.clear();
+		@selBaseRegion = null;
+	}
+
 	private AIFloat3 ParsePosition(const string& in param) {
 		// param contains "<posX>,<posZ>"
 		const array<string>@ posStr = param.split(LuaMsg::SEP_SUBPARAM);
@@ -174,7 +187,7 @@ class Manager {
 		if (plan.isDone) {
 			plan.isDone = false;
 			if (selBaseRegion.state != EBaseState::INACTIVE)
-				unfinishedPlans.insert(selBaseRegion);
+				unfinishedPlans.insert(selBaseRegion.id);
 		}
 		return true;
 	}
@@ -190,8 +203,7 @@ class Manager {
 			if (plan.buildTasks[i] == bt) {
 				@plan.buildTasks[i].plan = null;
 				plan.buildTasks.removeAt(i);
-				if (!plan.isDone)
-					AdjustPlanFinished(plan);
+				AdjustPlanFinished(plan);
 				return true;
 			}
 		return false;
@@ -202,7 +214,7 @@ class Manager {
 		float sqLeastDist = BIG_FLOAT;
 		// NOTE: unfinishedPlans has only ACTIVE regions with non-empty plan.buildTasks
 		for (auto it = unfinishedPlans.begin(); it++;) {
-			BaseRegion@ region = it.current();
+			BaseRegion@ region = regions[it.current()];
 			BuildPlan@ checkPlan = region.plan;
 			float sqDist = pos.SqDistance2D(checkPlan.center);
 			if (sqLeastDist <= sqDist)
@@ -241,14 +253,12 @@ class Manager {
 	}
 
 	private void AdjustPlanFinished(BuildPlan@ plan) {
-		if (--plan.unfinishedCount == 0) {
+		if (plan !is null && !plan.isDone && --plan.unfinishedCount == 0) {
+			plan.isDone = true;
 			BaseRegion@ reg = plan.region.get();
 			if (reg !is null) {
-				unfinishedPlans.erase(reg);
-				plan.isDone = true;
+				unfinishedPlans.erase(reg.id);
 				LuaMsg::mgr.SigBasePlanFinished(reg.id);
-			} else {
-				plan.isDone = true;
 			}
 		}
 	}
@@ -259,8 +269,7 @@ class Manager {
 		BuildTask@ bt = taskToBuildTask.find(task.id, success);
 		if (success) {
 			BuildPlan@ plan = bt.plan.get();
-			if (plan !is null)
-				AdjustPlanFinished(plan);
+			AdjustPlanFinished(plan);
 
 			taskToBuildTask.erase(task.id);
 			if (bt.isRebuild) {
@@ -290,26 +299,21 @@ class Manager {
 		bool success;
 		BuildTask@ bt = taskToBuildTask.find(task.id, success);
 		if (success) {
-			if (bt.isRebuild) {
-				IUnitTask@ newTask = aiBuilderMgr.Enqueue(Builder::MakeBuildRecord(bt.unitDefId, bt.pos));
-				taskToBuildTask.insert(newTask.id, @bt);
-				@bt.task = cast<IBuilderTask>(newTask);
-			} else {
-				BuildPlan@ plan = bt.plan.get();
-				if (plan !is null)
-					AdjustPlanFinished(plan);
-				@bt.task = null;
-			}
 			taskToBuildTask.erase(task.id);
+			@bt.task = null;
+			if (bt.isRebuild)
+				bt.isDone = false;
+			else
+				AdjustPlanFinished(bt.plan.get());
 		}
 
 		BaseRegion@ region = taskToRegion.find(task.id, success);
 		if (success) {
+			taskToRegion.erase(task.id);
 			if (region.isNoSpaceSig)
 				region.isNoSpaceSig = false;  // no free space
 			else
 				region.isFull = false;  // task canceled by enemy or economy
-			taskToRegion.erase(task.id);
 		}
 	}
 
@@ -327,7 +331,7 @@ class Manager {
 				++plan.unfinishedCount;
 				BaseRegion@ reg = plan.region.get();
 				if (reg !is null && reg.state != EBaseState::INACTIVE)
-					unfinishedPlans.insert(reg);
+					unfinishedPlans.insert(reg.id);
 			}
 		}
 
@@ -362,7 +366,7 @@ class Manager {
 		plan.isDone = true;
 		BaseRegion@ reg = plan.region.get();
 		if (reg !is null)
-			unfinishedPlans.erase(reg);
+			unfinishedPlans.erase(reg.id);
 	}
 
 	// Invoked by LuaMsg::Manager::BuildPlanCancel
@@ -392,16 +396,16 @@ class Manager {
 		case EBaseState::ACTIVE: {
 			selBaseRegion.state = state;
 			if (!selBaseRegion.plan.isDone)
-				unfinishedPlans.insert(selBaseRegion);
+				unfinishedPlans.insert(selBaseRegion.id);
 		} break;
 		case EBaseState::INACTIVE: {
 			selBaseRegion.state = state;
-			unfinishedPlans.erase(selBaseRegion);
+			unfinishedPlans.erase(selBaseRegion.id);
 		} break;
 		case EBaseState::MAINTENANCE: {
 			selBaseRegion.state = state;
 			if (!selBaseRegion.plan.isDone)
-				unfinishedPlans.insert(selBaseRegion);
+				unfinishedPlans.insert(selBaseRegion.id);
 		} break;
 		default: break;
 		}
@@ -459,12 +463,10 @@ class Manager {
 			} break;
 			case EBaseParam::REGION_MASK: {  // kv[1]="<UnitDefID1>,<UnitDefID2>,<UnitDefID3>"
 				Mask mask = 0;
-				if (kv[1].length() > 1) {
-					const array<string>@ buildMaskTypes = kv[1].split(LuaMsg::SEP_SUBPARAM);
-					for (uint j = 0; j < buildMaskTypes.length(); ++j) {
-						const int unitDefId = parseInt(buildMaskTypes[j]);
-						mask |= aiTerrainMgr.GetStructMask(unitDefId);
-					}
+				const array<string>@ buildMaskTypes = kv[1].split(LuaMsg::SEP_SUBPARAM);
+				for (uint j = 0; j < buildMaskTypes.length(); ++j) {
+					const int unitDefId = parseInt(buildMaskTypes[j]);
+					mask |= aiTerrainMgr.GetStructMask(unitDefId);
 				}
 				selBaseRegion.allowedMask = mask;
 			} break;
@@ -472,11 +474,16 @@ class Manager {
 			}
 		}
 
+		if (aiTerrainMgr.allowedClearValue != 0) {  // default value is ALL
+			aiTerrainMgr.allowedClearValue = 0;  // NONE
+			aiTerrainMgr.FillAllowedGrid(aiTerrainMgr.allowedClearValue);
+		}
 		if (poly !is null) {
 			@selBaseRegion.poly = poly;
 			aiBuilderMgr.AddAllowedZone(selBaseRegion.id, selBaseRegion.poly, selBaseRegion.allowedMask);
 		} else
 			aiBuilderMgr.SetAllowedMask(selBaseRegion.id, selBaseRegion.allowedMask);
+		selBaseRegion.isFull = false;
 	}
 
 	// Invoked by LuaMsg::Manager::BaseZoneCancel
@@ -521,7 +528,7 @@ class Manager {
 		for (auto it = regions.begin(); it++;) {
 			BaseRegion@ region = it.current_value();
 			if (region.state != EBaseState::ACTIVE || region.isFull
-				|| region.allowedMask & buildMask != 0
+				|| (region.allowedMask & buildMask) != 0
 				|| !cond(region.poly.center))  // || !aiTerrainMgr.CanBuildAt(unit, buildDef, region.poly.center))
 			{
 				continue;
@@ -601,7 +608,7 @@ class Manager {
 	}
 
 	private map<Id, BaseRegion@> regions;  // owner
-	private set<BaseRegion@> unfinishedPlans;  // regions with unfinished BuildPlan
+	private set<Id> unfinishedPlans;  // BaseRegion.id; regions with unfinished BuildPlan
 	private map<Id, BuildTask@> taskToBuildTask;  // IBuilderTask.id => BuildTask
 	private map<Id, BuildTask@> unitToBuildTask;  // CCircuitUnit.id => BuildTask
 

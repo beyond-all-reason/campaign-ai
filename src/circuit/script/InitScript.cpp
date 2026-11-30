@@ -354,6 +354,7 @@ CInitScript::CInitScript(CScriptManager* scr, CCircuitAI* ai)
 
 CInitScript::~CInitScript()
 {
+	Release();
 	for (auto& kv : takenContexts) {
 		if (kv.second) {
 			kv.second->Release();  // dictionary param
@@ -808,6 +809,7 @@ void CInitScript::RegisterMgr()
 	r = engine->RegisterObjectMethod("CTerrainManager", "float GetLandPercent() const", asMETHOD(CTerrainManager, GetLandPercent), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CTerrainManager", "float SetAllyZoneRange(float)", asMETHOD(CTerrainManager, SetAllyZoneRange), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CTerrainManager", "void FillAllowedGrid(uint16)", asMETHOD(CTerrainManager, FillAllowedGrid), asCALL_THISCALL); ASSERT(r >= 0);
+	r = engine->RegisterObjectProperty("CTerrainManager", "uint16 allowedClearValue", asOFFSET(CTerrainManager, allowedClearValue)); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CTerrainManager", "uint16 GetStructType(Id)", asMETHOD(CTerrainManager, GetStructType), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CTerrainManager", "uint16 GetStructMask(Id)", asMETHOD(CTerrainManager, GetStructMask), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CTerrainManager", "bool CanBuildAt(CCircuitUnit@, CCircuitDef@, const AIFloat3& in)", asMETHOD(CTerrainManager, CanBuildAt), asCALL_THISCALL); ASSERT(r >= 0);
@@ -842,6 +844,7 @@ bool CInitScript::Init()
 
 	asIScriptModule* mod = script->GetEngine()->GetModule(CScriptManager::mainName.c_str());
 	int r = mod->SetDefaultNamespace("Main"); ASSERT(r >= 0);
+	mainInfo.release = script->GetFunc(mod, "void AiRelease()");
 	mainInfo.update = script->GetFunc(mod, "void AiUpdate()");
 	mainInfo.luaMessage = script->GetFunc(mod, "void AiLuaMessage(const string& in)");
 	mainInfo.receiveMessage = script->GetFunc(mod, "void AiMessage(const string& in, int)");
@@ -856,6 +859,16 @@ bool CInitScript::Init()
 	script->Exec(ctx);
 	script->ReturnContext(ctx);
 	return true;
+}
+
+void CInitScript::Release()
+{
+	if (mainInfo.release == nullptr) {
+		return;
+	}
+	asIScriptContext* ctx = script->PrepareContext(mainInfo.release);
+	script->Exec(ctx);
+	script->ReturnContext(ctx);
 }
 
 void CInitScript::Update()

@@ -58,7 +58,8 @@ CTerrainManager::CTerrainManager(CCircuitAI* circuit, CTerrainData* terrainData)
 	SBlockingMap::SBlockCell cell = {0};
 	blockingMap.grid.resize(blockingMap.columns * blockingMap.rows, cell);
 	blockingMap.gridZone.resize(blockingMap.columns * blockingMap.rows, NULL_ZONE);
-	blockingMap.gridAllow.resize(blockingMap.columns * blockingMap.rows, STRUCT_BIT(NONE));
+	allowedClearValue = STRUCT_BIT(ALL);
+	blockingMap.gridAllow.resize(blockingMap.columns * blockingMap.rows, allowedClearValue);
 
 	blockingMap.columnsLow = mapWidth / (GRID_RATIO_LOW * 2);
 	blockingMap.rowsLow = mapHeight / (GRID_RATIO_LOW * 2);

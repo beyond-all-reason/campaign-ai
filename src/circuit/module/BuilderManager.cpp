@@ -1099,7 +1099,8 @@ void CBuilderManager::DelAllowedZone(CGridRegion::Id zoneId)
 		return;
 	}
 	CGridRegion& region = it->second;
-	circuit->GetTerrainManager()->MarkAllowedZone(region, STRUCT_BIT(NONE));
+	CTerrainManager* terrainMgr = circuit->GetTerrainManager();
+	terrainMgr->MarkAllowedZone(region, terrainMgr->GetAllowedClearValue());
 	allowedZones.erase(it);
 }
 

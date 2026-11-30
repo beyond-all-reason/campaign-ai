@@ -39,6 +39,7 @@ static constexpr int GRID_TRIGGER_STEP = 64;
 
 class CTerrainManager final {  // <=> RAI's cBuilderPlacement
 public:
+	friend class CInitScript;
 	using TerrainPredicate = std::function<bool (const springai::AIFloat3& p)>;
 
 	CTerrainManager(CCircuitAI* circuit, terrain::CTerrainData* terrainData);
@@ -146,6 +147,7 @@ private:
 	int allyZoneCells;  // side of a square
 	SBlockingMap blockingMap;
 	std::unordered_map<CCircuitDef::Id, IBlockMask*> blockInfos;  // owner
+	SBlockingMap::SM allowedClearValue;
 	void MarkBlockerByMask(const SStructure& building, bool block, IBlockMask* mask);
 	void MarkBlocker(const SStructure& building, bool block);
 	void MarkZoneAlly(const springai::AIFloat3& pos, bool block);
@@ -180,6 +182,7 @@ public:
 	void MarkAllowedZone(const CGridRegion& region, SBlockingMap::SM mask);
 	void FillAllowedGrid(SBlockingMap::SM mask);
 	bool IsZoneAllowed(const springai::AIFloat3& pos, SBlockingMap::SM mask) const;
+	SBlockingMap::SM GetAllowedClearValue() const { return allowedClearValue; }
 	void MarkTriggerZone(const CGridRegion& region, CGridRegion::Id zoneId);
 	CGridRegion::Id GetTriggerZoneId(const springai::AIFloat3& pos, CGridRegion::Id lastZoneId) const;
 	// Script API
