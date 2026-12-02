@@ -60,6 +60,7 @@ public:
 	void RegisterCore();
 	void RegisterMgr();
 	bool Init() override;
+	void Release();
 	// Script hooks
 	void Update();
 	void LuaMessage(const char* inData);
@@ -104,6 +105,7 @@ private:
 	std::string folderName;
 
 	struct SScriptInfo {
+		asIScriptFunction* release = nullptr;
 		asIScriptFunction* unitFinished = nullptr;
 		asIScriptFunction* unitDestroyed = nullptr;
 		asIScriptFunction* update = nullptr;

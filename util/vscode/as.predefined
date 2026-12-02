@@ -116,6 +116,32 @@ class dictionary{
 }
 class dictionaryIter{
 }
+class weakref<T>{
+	~weakref();
+	weakref(int&in);
+	weakref(int&in, T@);
+	T@ opImplCast();
+	T@ get() const;
+	weakref<T>& opHndlAssign(const weakref<T>&in);
+	weakref<T>& opAssign(const weakref<T>&in);
+	bool opEquals(const weakref<T>&in) const;
+	weakref<T>& opHndlAssign(T@);
+	bool opEquals(const T@) const;
+}
+class const_weakref<T>{
+	~const_weakref();
+	const_weakref(int&in);
+	const_weakref(int&in, const T@);
+	const T@ opImplCast() const;
+	const T@ get() const;
+	const_weakref<T>& opHndlAssign(const const_weakref<T>&in);
+	const_weakref<T>& opAssign(const const_weakref<T>&in);
+	bool opEquals(const const_weakref<T>&in) const;
+	const_weakref<T>& opHndlAssign(const T@);
+	bool opEquals(const T@) const;
+	const_weakref<T>& opHndlAssign(const weakref<T>&in);
+	bool opEquals(const weakref<T>&in) const;
+}
 class aatc_funcpointer{
 	bool Set(string);
 	bool Set(string, ?&in);
@@ -478,6 +504,8 @@ class CPolygon{
 	void Scale(float);
 	void Extend(float);
 	const float area;
+	const float radius;
+	const AIFloat3 center;
 }
 class IStream{
 	IStream& opShr(bool&out);
@@ -527,6 +555,7 @@ class CCircuitAI{
 	bool UnitControl(CCircuitUnit@, bool);
 	bool UnitControl(int, bool);
 	CCircuitUnit@ GetUnitInRange(const AIFloat3&in, float, int, int, int);
+	CCircuitUnit@[]@ GetUnits(bool isMobile) const;
 	string CallRules(const string&in);
 	string CallUI(const string&in);
 	float GetGameRulesParam(const string&in, float) const;
@@ -639,6 +668,7 @@ class IBuilderTask{
 	const IUnitTask@ opImplCast() const;
 	int GetBuildType() const;
 	const AIFloat3& GetBuildPos() const;
+	void SetBuildPos(const AIFloat3&in);
 	CRecruitTask@ opCast();
 	const CRecruitTask@ opCast() const;
 	const int id;
@@ -659,6 +689,7 @@ class CRecruitTask{
 	const IUnitTask@ opImplCast() const;
 	int GetBuildType() const;
 	const AIFloat3& GetBuildPos() const;
+	void SetBuildPos(const AIFloat3&in);
 	IBuilderTask@ opImplCast();
 	const IBuilderTask@ opImplCast() const;
 	const int id;
@@ -830,6 +861,8 @@ class CEconomyManager{
 	float GetEnergyMake(const CCircuitDef@) const;
 	int GetBuildType(int) const;
 	void SetMexCap(float, bool);
+	float GetMexCap();
+	float GetMexPercent();
 	const SResourceInfo metal;
 	const SResourceInfo energy;
 	bool isMetalEmpty;
@@ -840,6 +873,7 @@ class CEconomyManager{
 	float reclConvertEff;
 	float reclEnergyEff;
 	float startMexTravel;
+	const bool isAllyMexCap;
 	bool isScriptFactory;
 	bool isScriptStorage;
 	bool isScriptMetal;
@@ -933,8 +967,15 @@ class CBuilderManager{
 	IBuilderTask@ EnqueueBuildTaskForZone(int);
 	void AddReservedZone(int, CPolygon@);
 	void DelReservedZone(int);
-	void AddAllowedZone(int, CPolygon@, int);
+	void AddAllowedZone(int, CPolygon@, uint);
+	void SetAllowedMask(int, uint);
 	void DelAllowedZone(int);
+	IBuilderTask@ DefaultFindEnergyTaskSite(CCircuitDef@, CCircuitUnit@, const AIFloat3&in);
+	IBuilderTask@ DefaultFindStorageTaskSite(CCircuitDef@, const AIFloat3&in);
+	IBuilderTask@ DefaultFindAirpadTaskSite(CCircuitDef@, CCircuitUnit@, const AIFloat3&in);
+	IBuilderTask@ DefaultFindAssistTaskSite(CCircuitDef@, CCircuitUnit@, const AIFloat3&in);
+	bool DefaultFindFactoryTaskSite(IBuilderTask@, CCircuitUnit@, const AIFloat3&in);
+	IBuilderTask@ DefaultFindConvertTaskSite(CCircuitDef@, const AIFloat3&in);
 	int dangerHysteresis;
 }
 class SFightTask{
@@ -990,6 +1031,8 @@ class CTerrainManager{
 	void FillAllowedGrid(uint16);
 	uint16 GetStructType(int);
 	uint16 GetStructMask(int);
+	bool CanBuildAt(CCircuitUnit@, CCircuitDef@, const AIFloat3&in);
+	uint16 allowedClearValue;
 }
 class CEnemyManager{
 	float GetEnemyThreat(int) const;

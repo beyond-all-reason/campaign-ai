@@ -54,6 +54,11 @@ void AiMain()
 	LuaMsg::mgr.InitHandlers();
 }
 
+void AiRelease()
+{
+	Base::mgr.Release();
+}
+
 void AiUpdate()  // SlowUpdate, every 30 frames with initial offset of skirmishAIId
 {
 }
