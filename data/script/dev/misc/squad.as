@@ -573,6 +573,22 @@ class Manager {
 		return true;
 	}
 
+	// Invoked by LuaMsg::Manager::SquadRequestAssemble
+	bool AssembleSquad(const array<string>& in params) {
+		if (selSquad is null)
+			return false;
+
+		// params contains "<UnitID1>;<UnitID2>;<UnitID3>"
+		for (uint i = 0; i < params.length(); ++i) {
+			Id unitId = parseInt(params[i]);
+			CCircuitUnit@ unit = ai.GetTeamUnit(unitId);
+			if (unit is null)
+				continue;
+
+			// TODO: Assemble request and squad from those units
+		}
+	}
+
 	private void ParseSquadParam(const array<string>& in params, Squad@ squad) {
 		for (uint i = 0; i < params.length(); ++i) {
 			// params contains "<ESquadParam>=<values>" pairs
