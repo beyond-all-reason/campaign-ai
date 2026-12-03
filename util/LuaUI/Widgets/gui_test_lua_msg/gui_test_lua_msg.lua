@@ -57,6 +57,7 @@ local baseID1 = 1
 local squadID1 = 1
 local squadID2 = 2
 local squadID3 = 3
+local assambleSquadID = 100
 local buildZoneID1 = 1
 local buildZoneID2 = 2
 local buildZoneID = 10
@@ -377,6 +378,20 @@ function widget:SendCompose3Squad2()
         })
         :toString()
     Spring.SendSkirmishAIMessage(teamID1, msg)
+end
+
+function widget:AssembleSquad()
+    local units = Spring.GetSelectedUnits()
+    if #units <= 0 then
+        return
+    end
+    assambleSquadID = assambleSquadID + 1
+    local msg = aiMsg.MsgBuilder.new()
+        :cmdValue(aiMsg.Topic.SQUAD_REQUEST_ID, assambleSquadID)
+        :cmdArray(aiMsg.Topic.SQUAD_REQUEST_ASSEMBLE, units)
+        :toString()
+    Spring.SendSkirmishAIMessage(teamID1, msg)
+    dm_handle.selectedWave = assambleSquadID
 end
 
 function SetSquadTask(squad, task)

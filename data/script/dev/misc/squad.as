@@ -573,6 +573,44 @@ class Manager {
 		return true;
 	}
 
+	// Invoked by LuaMsg::Manager::SquadRequestAssemble
+	bool AssembleSquad(const array<string>& in params) {
+		if (selSquad is null || selSquad.task !is null)  // assemble only new squads
+			return false;
+
+		Request@ req = selSquad.req;
+		if (pendingSquads.contains(selSquad.id)) {
+			pendingSquads.erase(selSquad.id);
+			requests.insertLast(req);
+			squads.insert(selSquad.id, selSquad);
+		}
+		req.ClearForCompose();
+
+		// params contains "<UnitID1>;<UnitID2>;<UnitID3>"
+		for (uint i = 0; i < params.length(); ++i) {
+			Id unitId = parseInt(params[i]);
+			CCircuitUnit@ unit = ai.GetTeamUnit(unitId);
+			if (unit is null)
+				continue;
+
+			const CCircuitDef@ cdef = unit.circuitDef;
+			// NOTE: The builder manager takes these units, they never join a squad
+			if (cdef.IsRoleAny(Unit::Role::BUILDER.mask) || cdef.IsRespRoleAny(Unit::Role::REZZER.mask)) {
+				AiLog("Squad " + req.squadId + ": " + cdef.GetName() + " has a builder role and is left out");
+				continue;
+			}
+
+			// NOTE: No need to fill req.unitDefs, as on ComposeRequest it is re-calculated.
+			// FIXME: What if Request.isRepeat = true? Then correct req.unitDefs, position, range is required.
+
+			UpdateSquadTask(selSquad);
+			aiMilitaryMgr.AssignTask(unit, selSquad.task);
+		}
+
+		CheckSquadFinished(selSquad, selSquad.task.GetUnitCount());
+		return true;
+	}
+
 	private void ParseSquadParam(const array<string>& in params, Squad@ squad) {
 		for (uint i = 0; i < params.length(); ++i) {
 			// params contains "<ESquadParam>=<values>" pairs
@@ -702,7 +740,8 @@ class Manager {
 	private map<Id, Squad@> taskToSquad;  // ISquadTask.id => Squad
 
 	private Squad@ selSquad = null;  // Selected state
-	private map<Id, Squad@> pendingSquads;  // Selected by unknown request IDs; registered in ComposeRequest
+	// Selected by unknown request IDs; registered in ComposeRequest or AssembleSquad
+	private map<Id, Squad@> pendingSquads;
 }
 
 Manager mgr;
