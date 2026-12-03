@@ -575,7 +575,7 @@ class Manager {
 
 	// Invoked by LuaMsg::Manager::SquadRequestAssemble
 	bool AssembleSquad(const array<string>& in params) {
-		if (selSquad is null || selSquad.task !is null)  // assemble only new squads
+		if (selSquad is null || selSquad.task !is null || params.isEmpty())  // assemble only new squads
 			return false;
 
 		Request@ req = selSquad.req;
@@ -586,6 +586,7 @@ class Manager {
 		}
 		req.ClearForCompose();
 
+		bool isFirstPass = true;
 		// params contains "<UnitID1>;<UnitID2>;<UnitID3>"
 		for (uint i = 0; i < params.length(); ++i) {
 			Id unitId = parseInt(params[i]);
@@ -600,11 +601,20 @@ class Manager {
 				continue;
 			}
 
-			// NOTE: No need to fill req.unitDefs, as on ComposeRequest it is re-calculated.
-			// FIXME: What if Request.isRepeat = true? Then correct req.unitDefs, position, range is required.
-
 			UpdateSquadTask(selSquad);
+			if (isFirstPass) {
+				isFirstPass = false;
+				selSquad.SetPosition(unit.GetPos(ai.frame));
+			}
 			aiMilitaryMgr.AssignTask(unit, selSquad.task);
+		}
+
+		// safety measures / overrides
+		req.isRepeat = false;
+
+		if (selSquad.task is null) {  // wrong UnitID or they were destroyed
+			DestroyRequest(selSquad);
+			return false;
 		}
 
 		CheckSquadFinished(selSquad, selSquad.task.GetUnitCount());
