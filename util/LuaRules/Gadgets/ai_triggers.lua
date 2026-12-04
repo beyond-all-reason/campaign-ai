@@ -39,6 +39,10 @@ local triggers = {
 		local squadID = tonumber(dataStr)
 		Spring.Echo("Squad Finished: " .. squadID)
 
+		if squadID > 100 then
+			return
+		end
+
 		local msg = aiMsg.MsgBuilder.new()
 			:cmdValue(aiMsg.Topic.SQUAD_ID, squadID)
 -- 			:cmdValue(aiMsg.Topic.SQUAD_TASK, aiMsg.Task.ATTACK)

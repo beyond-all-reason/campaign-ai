@@ -205,6 +205,11 @@ class Amount {
 		amount = n;
 	}
 
+	Amount(int n, int c) {
+		amount = n;
+		assignedCount = c;
+	}
+
 	int amount;
 	int assignedCount = 0;
 }
@@ -299,6 +304,15 @@ class Manager {
 		}
 	}
 
+	private bool IsIgnoreBuilder(const CCircuitDef@ cdef, Id squadId) {
+		// NOTE: The builder manager takes these units, they never join a squad
+		if (cdef.IsRoleAny(Unit::Role::BUILDER.mask) || cdef.IsRespRoleAny(Unit::Role::REZZER.mask)) {
+			AiLog("Squad " + squadId + ": " + cdef.GetName() + " has a builder role and is left out");
+			return true;
+		}
+		return false;
+	}
+
 	// Invoked by LuaMsg::Manager::SquadRequestCompose
 	bool ComposeRequest(const array<string>& in params) {
 		if (selSquad is null)
@@ -315,13 +329,8 @@ class Manager {
 			// params contains "<unitDefId>=<amount>" pairs
 			const array<string>@ kv = params[i].split(LuaMsg::SEP_KEY_VALUE);
 			CCircuitDef@ cdef = ai.GetCircuitDef(parseInt(kv[0]));
-			if (cdef is null)
+			if (cdef is null || IsIgnoreBuilder(cdef, req.squadId))
 				continue;
-			// NOTE: The builder manager takes these units, they never join a squad
-			if (cdef.IsRoleAny(Unit::Role::BUILDER.mask) || cdef.IsRespRoleAny(Unit::Role::REZZER.mask)) {
-				AiLog("Squad " + req.squadId + ": " + cdef.GetName() + " has a builder role and is left out");
-				continue;
-			}
 			req.unitDefs.insert(cdef.id, Amount(parseInt(kv[1])));
 		}
 		// NOTE: SQUAD_REQUEST_COMPOSE is a standalone message and can arrive multiple times at any time.
@@ -573,6 +582,54 @@ class Manager {
 		return true;
 	}
 
+	// Invoked by LuaMsg::Manager::SquadRequestAssemble
+	bool AssembleSquad(const array<string>& in params) {
+		if (selSquad is null || selSquad.task !is null || params.isEmpty())  // assemble only new squads
+			return false;
+
+		Request@ req = selSquad.req;
+		if (pendingSquads.contains(selSquad.id)) {
+			pendingSquads.erase(selSquad.id);
+			requests.insertLast(req);
+			squads.insert(selSquad.id, selSquad);
+		}
+		req.ClearForCompose();
+
+		bool isFirstPass = true;
+		// params contains "<UnitID1>;<UnitID2>;<UnitID3>"
+		for (uint i = 0; i < params.length(); ++i) {
+			Id unitId = parseInt(params[i]);
+			CCircuitUnit@ unit = ai.GetTeamUnit(unitId);
+			if (unit is null || IsIgnoreBuilder(unit.circuitDef, req.squadId))
+				continue;
+
+			Id unitDefId = unit.circuitDef.id;
+			bool success;
+			Amount@ am = req.unitDefs.find(unitDefId, success);
+			if (success)
+				am.assignedCount = ++am.amount;
+			else
+				req.unitDefs.insert(unitDefId, Amount(1, 1));
+
+			UpdateSquadTask(selSquad);
+			if (isFirstPass) {
+				isFirstPass = false;
+				req.pos = unit.GetPos(ai.frame);
+				selSquad.SetPosition(req.pos);
+			}
+			aiMilitaryMgr.AssignTask(unit, selSquad.task);
+		}
+
+		if (selSquad.task is null) {  // wrong UnitID or they were destroyed
+			DestroyRequest(selSquad);
+			return false;
+		}
+
+		req.unitNum = selSquad.task.GetUnitCount();
+		CheckSquadFinished(selSquad, req.unitNum);
+		return true;
+	}
+
 	private void ParseSquadParam(const array<string>& in params, Squad@ squad) {
 		for (uint i = 0; i < params.length(); ++i) {
 			// params contains "<ESquadParam>=<values>" pairs
@@ -702,7 +759,8 @@ class Manager {
 	private map<Id, Squad@> taskToSquad;  // ISquadTask.id => Squad
 
 	private Squad@ selSquad = null;  // Selected state
-	private map<Id, Squad@> pendingSquads;  // Selected by unknown request IDs; registered in ComposeRequest
+	// Selected by unknown request IDs; registered in ComposeRequest or AssembleSquad
+	private map<Id, Squad@> pendingSquads;
 }
 
 Manager mgr;

@@ -82,6 +82,7 @@ class Manager {
 			{formatInt(ELuaMsg::SQUAD_REQUEST_COMPOSE), LuaMsgFunc(this.SquadRequestCompose)},
 			{formatInt(ELuaMsg::SQUAD_REQUEST_CANCEL), LuaMsgFunc(this.SquadRequestCancel)},
 			{formatInt(ELuaMsg::SQUAD_REQUEST_PARAMS), LuaMsgFunc(this.SquadRequestParams)},
+			{formatInt(ELuaMsg::SQUAD_REQUEST_ASSEMBLE), LuaMsgFunc(this.SquadRequestAssemble)},
 
 			{formatInt(ELuaMsg::SQUAD_ID), LuaMsgFunc(this.SelectSquadId)},
 			{formatInt(ELuaMsg::SQUAD_DISBAND), LuaMsgFunc(this.SquadDisband)},
@@ -410,6 +411,10 @@ class Manager {
 
 	void SquadRequestParams(const array<string>& in params) {
 		Squad::mgr.SetRequestParams(params);
+	}
+
+	void SquadRequestAssemble(const array<string>& in params) {
+		Squad::mgr.AssembleSquad(params);
 	}
 
 	// Squad

@@ -72,6 +72,7 @@
                     <button onclick="widget:SendCompose1Squad2()">Comp1 AK</button>
                     <button onclick="widget:SendCompose2Squad2()">Comp2 Tanks</button>
                     <button onclick="widget:SendCompose3Squad2()">Comp2 Std</button>
+                    <button onclick="widget:AssembleSquad()">Assemble Squad</button>
                 </div>
                 <div class="grid commands">
                     <button onclick="widget:SendTaskDefend()">defend</button>
