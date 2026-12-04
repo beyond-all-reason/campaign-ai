@@ -205,6 +205,11 @@ class Amount {
 		amount = n;
 	}
 
+	Amount(int n, int c) {
+		amount = n;
+		assignedCount = c;
+	}
+
 	int amount;
 	int assignedCount = 0;
 }
@@ -299,6 +304,15 @@ class Manager {
 		}
 	}
 
+	private bool IsIgnoreBuilder(const CCircuitDef@ cdef, Id squadId) {
+		// NOTE: The builder manager takes these units, they never join a squad
+		if (cdef.IsRoleAny(Unit::Role::BUILDER.mask) || cdef.IsRespRoleAny(Unit::Role::REZZER.mask)) {
+			AiLog("Squad " + squadId + ": " + cdef.GetName() + " has a builder role and is left out");
+			return true;
+		}
+		return false;
+	}
+
 	// Invoked by LuaMsg::Manager::SquadRequestCompose
 	bool ComposeRequest(const array<string>& in params) {
 		if (selSquad is null)
@@ -315,13 +329,8 @@ class Manager {
 			// params contains "<unitDefId>=<amount>" pairs
 			const array<string>@ kv = params[i].split(LuaMsg::SEP_KEY_VALUE);
 			CCircuitDef@ cdef = ai.GetCircuitDef(parseInt(kv[0]));
-			if (cdef is null)
+			if (cdef is null || IsIgnoreBuilder(cdef, req.squadId))
 				continue;
-			// NOTE: The builder manager takes these units, they never join a squad
-			if (cdef.IsRoleAny(Unit::Role::BUILDER.mask) || cdef.IsRespRoleAny(Unit::Role::REZZER.mask)) {
-				AiLog("Squad " + req.squadId + ": " + cdef.GetName() + " has a builder role and is left out");
-				continue;
-			}
 			req.unitDefs.insert(cdef.id, Amount(parseInt(kv[1])));
 		}
 		// NOTE: SQUAD_REQUEST_COMPOSE is a standalone message and can arrive multiple times at any time.
@@ -591,33 +600,33 @@ class Manager {
 		for (uint i = 0; i < params.length(); ++i) {
 			Id unitId = parseInt(params[i]);
 			CCircuitUnit@ unit = ai.GetTeamUnit(unitId);
-			if (unit is null)
+			if (unit is null || IsIgnoreBuilder(unit.circuitDef, req.squadId))
 				continue;
 
-			const CCircuitDef@ cdef = unit.circuitDef;
-			// NOTE: The builder manager takes these units, they never join a squad
-			if (cdef.IsRoleAny(Unit::Role::BUILDER.mask) || cdef.IsRespRoleAny(Unit::Role::REZZER.mask)) {
-				AiLog("Squad " + req.squadId + ": " + cdef.GetName() + " has a builder role and is left out");
-				continue;
-			}
+			Id unitDefId = unit.circuitDef.id;
+			bool success;
+			Amount@ am = req.unitDefs.find(unitDefId, success);
+			if (success)
+				am.assignedCount = ++am.amount;
+			else
+				req.unitDefs.insert(unitDefId, Amount(1, 1));
 
 			UpdateSquadTask(selSquad);
 			if (isFirstPass) {
 				isFirstPass = false;
-				selSquad.SetPosition(unit.GetPos(ai.frame));
+				req.pos = unit.GetPos(ai.frame);
+				selSquad.SetPosition(req.pos);
 			}
 			aiMilitaryMgr.AssignTask(unit, selSquad.task);
 		}
-
-		// safety measures / overrides
-		req.isRepeat = false;
 
 		if (selSquad.task is null) {  // wrong UnitID or they were destroyed
 			DestroyRequest(selSquad);
 			return false;
 		}
 
-		CheckSquadFinished(selSquad, selSquad.task.GetUnitCount());
+		req.unitNum = selSquad.task.GetUnitCount();
+		CheckSquadFinished(selSquad, req.unitNum);
 		return true;
 	}
 
