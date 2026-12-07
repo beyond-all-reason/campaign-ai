@@ -15,6 +15,7 @@ enum ESquadParam {
 	RETREAT      = 5,
 	PRIO_TARGET  = 6,
 	REPEAT_DELAY = 7,
+	GROUP_RANGE  = 8,
 }
 
 enum ESquadTask {
@@ -63,6 +64,7 @@ class Squad {
 		fighterTask.SetTargetPos(req.pos);
 		fighterTask.attackRange = req.attackRange;
 		fighterTask.retreat = req.retreat;
+		fighterTask.groupRange = req.groupRange;
 		mgr.SetTaskToSquad(task.id, this);
 	}
 
@@ -129,6 +131,11 @@ class Squad {
 			cast<IFighterTask>(task).vipTargetId = enemyId;
 	}
 
+	void SetGroupRange(float range) {
+		if (task.GetType() == Task::Type::FIGHTER)
+			cast<IFighterTask>(task).groupRange = range;
+	}
+
 	void ApplyPathingParams() {
 		if (task.GetType() != Task::Type::FIGHTER)
 			return;
@@ -185,6 +192,7 @@ class Request {
 		defendTask.vipTargetId = -1;
 		defendTask.attackRange = this.attackRange;
 		defendTask.retreat = this.retreat;
+		defendTask.groupRange = this.groupRange;
 		return task;
 	}
 
@@ -197,6 +205,7 @@ class Request {
 	float gatherRange = 64.f;
 	float attackRange = 300.f;
 	float retreat = 0.f;
+	float groupRange = 300.f;
 	int unitNum = 0;
 
 	bool isRepeat = false;  // re-create on squad killed
@@ -258,6 +267,9 @@ class Manager {
 				const array<string>@ delayStr = kv[1].split(LuaMsg::SEP_SUBPARAM);
 				req.repeatDelay = int(parseFloat(delayStr[0]) * SECOND);
 				req.repeatDelayVariance = int(parseFloat(delayStr[1]) * SECOND);
+			} break;
+			case ESquadParam::GROUP_RANGE: {
+				req.groupRange = parseFloat(kv[1]);
 			} break;
 			default: break;
 			}
@@ -694,6 +706,9 @@ class Manager {
 			} break;
 			case ESquadParam::PRIO_TARGET: {
 				squad.SetPriorityTarget(parseInt(kv[1]));
+			} break;
+			case ESquadParam::GROUP_RANGE: {
+				squad.SetGroupRange(parseFloat(kv[1]));
 			} break;
 			default: break;
 			}
