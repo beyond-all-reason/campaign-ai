@@ -723,9 +723,11 @@ class IFighterTask{
 	bool isScripted;
 	bool isMergeAllowed;
 	bool isRegroupAllowed;
+	bool isSameSpeed;
 	int vipTargetId;
 	float attackRange;
 	float retreat;
+	float groupRange;
 	float goalRange;
 	float ignoreThreat;
 	float avoidThreat;
@@ -753,9 +755,11 @@ class ISquadTask{
 	bool isScripted;
 	bool isMergeAllowed;
 	bool isRegroupAllowed;
+	bool isSameSpeed;
 	int vipTargetId;
 	float attackRange;
 	float retreat;
+	float groupRange;
 	float goalRange;
 	float ignoreThreat;
 	float avoidThreat;
@@ -783,9 +787,11 @@ class CDefendTask{
 	bool isScripted;
 	bool isMergeAllowed;
 	bool isRegroupAllowed;
+	bool isSameSpeed;
 	int vipTargetId;
 	float attackRange;
 	float retreat;
+	float groupRange;
 	float goalRange;
 	float ignoreThreat;
 	float avoidThreat;
@@ -811,9 +817,11 @@ class CSuperTask{
 	bool isScripted;
 	bool isMergeAllowed;
 	bool isRegroupAllowed;
+	bool isSameSpeed;
 	int vipTargetId;
 	float attackRange;
 	float retreat;
+	float groupRange;
 	float goalRange;
 	float ignoreThreat;
 	float avoidThreat;

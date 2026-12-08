@@ -29,6 +29,17 @@ function gadget:RecvSkirmishAIMessage(teamID, dataStr)
 	SendToUnsynced("AiHandleCall", teamID, dataStr:sub(#prefix + 1))
 end
 
+local CMD_WANTED_SPEED = GameCMD.WANTED_SPEED
+local attributes = VFS.Include("luarules/gadgets/include/unit_attributes_control.lua")
+function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
+	if cmdID == CMD_WANTED_SPEED then
+		local wantedSpeed = cmdParams[1]
+		attributes.SetUnitAttribute(unitID, "maxWantedSpeed", (wantedSpeed or 2000))
+		return false
+	end
+	return true
+end
+
 -----------------------------------------
 else  -- not gadgetHandler:IsSyncedCode()
 -----------------------------------------

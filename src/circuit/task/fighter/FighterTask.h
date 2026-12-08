@@ -86,6 +86,7 @@ protected:
 	bool isScripted = false;
 	bool isMergeAllowed = true;
 	bool isRegroupAllowed = true;
+	bool isSameSpeed = false;
 	springai::AIFloat3 targetPos;
 	ICoreUnit::Id vipTargetId = -1;
 	float goalRange = -1.f; // Pathing: acceptable end distance to goal position

@@ -340,6 +340,9 @@ bool ISquadTask::IsMustRegroup()
 
 void ISquadTask::ActivePath(float speed)
 {
+	if (!isSameSpeed) {
+		speed = NO_SPEED_LIMIT;
+	}
 	for (CCircuitUnit* unit : units) {
 		unit->GetTravelAct()->SetPath(pPath, speed);
 	}

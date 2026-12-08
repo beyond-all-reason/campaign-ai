@@ -154,6 +154,7 @@ local squad = { -- Squad params
 	PRIO_TARGET = 6,
 	REGATHER_DELAY = 7,
 	GROUP_RANGE = 8,
+	SAME_SPEED = 9,
 }
 
 local task = { -- Task types

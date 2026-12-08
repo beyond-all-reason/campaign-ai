@@ -112,7 +112,7 @@ void CAttackTask::Start(CCircuitUnit* unit)
 		return;
 	}
 	if (!pPath->posPath.empty()) {
-		unit->GetTravelAct()->SetPath(pPath, lowestSpeed);
+		unit->GetTravelAct()->SetPath(pPath, isSameSpeed ? lowestSpeed : NO_SPEED_LIMIT);
 	}
 }
 

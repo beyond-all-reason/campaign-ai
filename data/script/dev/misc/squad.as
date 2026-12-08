@@ -16,6 +16,7 @@ enum ESquadParam {
 	PRIO_TARGET  = 6,
 	REPEAT_DELAY = 7,
 	GROUP_RANGE  = 8,
+	SAME_SPEED   = 9,
 }
 
 enum ESquadTask {
@@ -65,6 +66,7 @@ class Squad {
 		fighterTask.attackRange = req.attackRange;
 		fighterTask.retreat = req.retreat;
 		fighterTask.groupRange = req.groupRange;
+		fighterTask.isSameSpeed = req.isSameSpeed;
 		mgr.SetTaskToSquad(task.id, this);
 	}
 
@@ -136,6 +138,11 @@ class Squad {
 			cast<IFighterTask>(task).groupRange = range;
 	}
 
+	void SetIsSameSpeed(bool value) {
+		if (task.GetType() == Task::Type::FIGHTER)
+			cast<IFighterTask>(task).isSameSpeed = value;
+	}
+
 	void ApplyPathingParams() {
 		if (task.GetType() != Task::Type::FIGHTER)
 			return;
@@ -193,6 +200,7 @@ class Request {
 		defendTask.attackRange = this.attackRange;
 		defendTask.retreat = this.retreat;
 		defendTask.groupRange = this.groupRange;
+		defendTask.isSameSpeed = this.isSameSpeed;
 		return task;
 	}
 
@@ -202,12 +210,13 @@ class Request {
 	set<Id> recruitTasks;  // CRecruitTask.id for cleanup
 	AIFloat3 pos;
 	Id vipTargetId = -1;
-	float gatherRange = 64.f;
-	float attackRange = 300.f;
+	float gatherRange = 64.f;  // Request assemble range
+	float attackRange = -1.f;  // -1: default calculated
 	float retreat = 0.f;
-	float groupRange = 300.f;
-	int unitNum = 0;
+	float groupRange = -1.f;  // -1: default calculated
+	bool isSameSpeed = true;
 
+	int unitNum = 0;
 	bool isRepeat = false;  // re-create on squad killed
 	int repeatDelay = 0;
 	int repeatDelayVariance = 0;
@@ -270,6 +279,9 @@ class Manager {
 			} break;
 			case ESquadParam::GROUP_RANGE: {
 				req.groupRange = parseFloat(kv[1]);
+			} break;
+			case ESquadParam::SAME_SPEED: {
+				req.isSameSpeed = kv[1] != "0";
 			} break;
 			default: break;
 			}
@@ -709,6 +721,9 @@ class Manager {
 			} break;
 			case ESquadParam::GROUP_RANGE: {
 				squad.SetGroupRange(parseFloat(kv[1]));
+			} break;
+			case ESquadParam::SAME_SPEED: {
+				squad.SetIsSameSpeed(kv[1] != "0");
 			} break;
 			default: break;
 			}
