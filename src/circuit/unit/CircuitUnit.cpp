@@ -318,7 +318,7 @@ void CCircuitUnit::CmdWantedSpeed(float speed)
 {
 //	unit->SetWantedMaxSpeed(speed / FRAMES_PER_SEC, true);
 //	unit->SetWantedMaxSpeed(0.5f, true);
-//	unit->ExecuteCustomCommand(CMD_WANTED_SPEED, {speed});
+	unit->ExecuteCustomCommand(CMD_WANTED_SPEED, {speed});
 }
 
 void CCircuitUnit::CmdStop(short options, int timeout)

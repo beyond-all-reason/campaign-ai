@@ -196,9 +196,9 @@ void CDefendTask::Update()
 
 	CThreatMap* threatMap = circuit->GetThreatMap();
 	const float eps = threatMap->GetSquareSize() * 2.f;
-	const float pathRange = (goalRange >= 0.f)
-			? std::max<float>(goalRange, threatMap->GetSquareSize())
-			: std::max(highestRange - eps, eps);
+	const float pathRange = (goalRange < 0.f)
+			? std::max(highestRange - eps, eps)
+			: std::max<float>(goalRange, threatMap->GetSquareSize());
 
 	CPathFinder* pathfinder = circuit->GetPathfinder();
 	std::shared_ptr<IPathQuery> query = pathfinder->CreatePathMultiQuery(
@@ -535,9 +535,9 @@ void CDefendTask::FallbackBasePos()
 
 	const AIFloat3& startPos = leader->GetPos(circuit->GetLastFrame());
 	const AIFloat3& endPos = isScripted ? position : setupMgr->GetBasePos();
-	const float pathRange = (goalRange >= 0.f)
-			? std::max<float>(goalRange, threatMap->GetSquareSize())
-			: DEFAULT_SLACK * 4;
+	const float pathRange = (goalRange < 0.f)
+			? DEFAULT_SLACK * 4
+			: std::max<float>(goalRange, threatMap->GetSquareSize());
 
 	CPathFinder* pathfinder = circuit->GetPathfinder();
 	std::shared_ptr<IPathQuery> query = pathfinder->CreatePathSingleQuery(

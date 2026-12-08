@@ -343,6 +343,14 @@ void ISquadTask::ActivePath(float speed)
 	for (CCircuitUnit* unit : units) {
 		unit->GetTravelAct()->SetPath(pPath, speed);
 	}
+
+	std::ostringstream oss;
+	oss << "ai_march:";
+	for (CCircuitUnit* unit : units) {
+		oss << unit->GetId() << ";";
+	}
+	std::string str = oss.str();
+	manager->GetCircuit()->GetLua()->CallRules(str.c_str(), str.length());
 }
 
 NSMicroPather::HitFunc ISquadTask::GetHitTest() const

@@ -26,7 +26,36 @@ function gadget:RecvSkirmishAIMessage(teamID, dataStr)
 		return
 	end
 
+-- 	local actName = dataStr:match("^([^:]*)")
+-- 	if actName == "ai_march" then
+-- 		local dataStr = dataStr:sub(#actName + 2)
+-- 		local function split(str, sep)
+-- 			local result = {}
+-- 			-- Append the separator so the last item is also captured
+-- 			for part in (str .. sep):gmatch("(.-)" .. sep) do
+-- 				table.insert(result, part)
+-- 			end
+-- 			return result
+-- 		end
+-- 		local myTable = split(dataStr, ";")
+-- 		GG["MissionAPI"].Modules.Marching.MatchSpeed(myTable)
+-- 		Spring.Echo("march: " .. dataStr)
+-- 	end
+
 	SendToUnsynced("AiHandleCall", teamID, dataStr:sub(#prefix + 1))
+end
+
+-- function gadget:AllowCommand(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
+-- 	Spring.Echo("AllowCommand: " .. cmdID)
+-- 	return true
+-- end
+
+function gadget:CommandFallback(unitID, unitDefID, teamID, cmdID, cmdParams, cmdOptions)
+	if cmdID == 38825 then
+		Spring.Echo("CommandFallback: " .. cmdID)
+		local attributes = VFS.Include("luarules/gadgets/include/unit_attributes_control.lua")
+		attributes.SetUnitAttribute(unitID, "speed", cmdParams[1])
+	end
 end
 
 -----------------------------------------
