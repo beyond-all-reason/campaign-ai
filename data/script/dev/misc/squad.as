@@ -504,7 +504,7 @@ class Manager {
 		}
 
 		RemoveRequest(req, true);
-		int delayFrames = PickRegatherDelay(req);
+		int delayFrames = PickRepeatDelay(req);
 		if (delayFrames > 0) {
 			squad.repeatFrame = ai.frame + delayFrames;
 			delayedSquads.insertLast(squad);
