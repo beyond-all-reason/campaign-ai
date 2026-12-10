@@ -1723,7 +1723,11 @@ CEnemyInfo* CCircuitAI::GetEnemyInfo(ICoreUnit::Id unitId) const
 
 bool CCircuitAI::UnitControl(CCircuitUnit* unit, bool isEnable)
 {
-	if ((unit == nullptr) || (unit->GetTask() == nullptr)) {
+	if (unit == nullptr) {
+		return false;
+	}
+	assert(unit->GetTask() != nullptr);
+	if (unit->GetTask()->GetType() == IUnitTask::Type::NIL) {  // UnitControl won't work for unfinished units
 		return false;
 	}
 	if (isEnable) {
