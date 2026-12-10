@@ -14,6 +14,7 @@ enum ESquadParam {
 	REBUILD      = 4,
 	RETREAT      = 5,
 	PRIO_TARGET  = 6,
+	REPEAT_DELAY = 7,
 }
 
 enum ESquadTask {
@@ -148,6 +149,8 @@ class Squad {
 	array<string> deferredParams;  // "<ESquadParam>=<values>" pairs
 	bool isPathingDeferred = false;
 	Id deferredEscortId = -1;
+
+	int repeatFrame = -1;  // -1 unless the squad waits to regather
 }
 
 
@@ -197,6 +200,8 @@ class Request {
 	int unitNum = 0;
 
 	bool isRepeat = false;  // re-create on squad killed
+	int repeatDelay = 0;
+	int repeatDelayVariance = 0;
 }
 
 
@@ -248,6 +253,11 @@ class Manager {
 			} break;
 			case ESquadParam::PRIO_TARGET: {
 				req.vipTargetId = parseInt(kv[1]);
+			} break;
+			case ESquadParam::REPEAT_DELAY: {  // "<seconds>,<variance>"
+				const array<string>@ delayStr = kv[1].split(LuaMsg::SEP_SUBPARAM);
+				req.repeatDelay = int(parseFloat(delayStr[0]) * SECOND);
+				req.repeatDelayVariance = int(parseFloat(delayStr[1]) * SECOND);
 			} break;
 			default: break;
 			}
@@ -436,6 +446,8 @@ class Manager {
 
 	private void RemoveSquad(Squad@ squad) {
 		squads.erase(squad.id);
+		if (squad.repeatFrame >= 0)
+			delayedSquads.removeAt(delayedSquads.findByRef(squad));
 		if (squad.task !is null) {
 			taskToSquad.erase(squad.task.id);
 			squad.task.Abort();
@@ -465,6 +477,24 @@ class Manager {
 		return true;
 	}
 
+	private int PickRepeatDelay(const Request@ req) {
+		int minFrames = req.repeatDelay - req.repeatDelayVariance;
+		int maxFrames = req.repeatDelay + req.repeatDelayVariance;
+		return AiRandom(minFrames > 0 ? minFrames : 0, maxFrames > 0 ? maxFrames : 0);
+	}
+
+	private void RegatherSquad(Squad@ squad) {
+		Request@ req = squad.req;
+		for (auto it = req.unitDefs.begin(); it++;) {
+			Amount@ am = it.current_value();
+			am.assignedCount = 0;
+
+			CCircuitDef@ cdef = ai.GetCircuitDef(it.current_key());
+			PlaceOrder(squad, cdef, am);
+		}
+		requests.insertLast(req);
+	}
+
 	private void RepeatRequest(Squad@ squad) {
 		Request@ req = squad.req;
 		if (squad.task !is null) {
@@ -474,14 +504,27 @@ class Manager {
 		}
 
 		RemoveRequest(req, true);
-		for (auto it = req.unitDefs.begin(); it++;) {
-			Amount@ am = it.current_value();
-			am.assignedCount = 0;
-
-			CCircuitDef@ cdef = ai.GetCircuitDef(it.current_key());
-			PlaceOrder(squad, cdef, am);
+		int delayFrames = PickRepeatDelay(req);
+		if (delayFrames > 0) {
+			squad.repeatFrame = ai.frame + delayFrames;
+			delayedSquads.insertLast(squad);
+		} else {
+			RegatherSquad(squad);
 		}
-		requests.insertLast(req);
+	}
+
+	// Invoked by Main::AiUpdate
+	void Update() {
+		for (uint i = 0; i < delayedSquads.length();) {
+			Squad@ squad = delayedSquads[i];
+			if (squad.repeatFrame > ai.frame) {
+				++i;
+				continue;
+			}
+			delayedSquads.removeAt(i);
+			squad.repeatFrame = -1;
+			RegatherSquad(squad);
+		}
 	}
 
 	private void DisbandSquad(Squad@ squad) {
@@ -499,7 +542,8 @@ class Manager {
 		if (!success)
 			return false;
 
-		DisbandSquad(squad);
+		if (squad.repeatFrame < 0)  // a squad was disbanded already if it is waiting
+			DisbandSquad(squad);
 		return true;
 	}
 
@@ -757,6 +801,7 @@ class Manager {
 	private array<Request@> requests;  // owner
 	private map<Id, Request@> buildTaskToReq;  // CRecruitTask.id => Request
 	private map<Id, Squad@> taskToSquad;  // ISquadTask.id => Squad
+	private array<Squad@> delayedSquads;  // waiting to regather
 
 	private Squad@ selSquad = null;  // Selected state
 	// Selected by unknown request IDs; registered in ComposeRequest or AssembleSquad
