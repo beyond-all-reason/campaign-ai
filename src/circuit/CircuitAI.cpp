@@ -19,7 +19,6 @@
 #include "resource/MetalManager.h"
 #include "terrain/TerrainManager.h"
 #include "terrain/path/PathFinder.h"
-#include "task/PlayerTask.h"
 #include "unit/CircuitUnit.h"
 #include "unit/enemy/EnemyUnit.h"
 #include "util/GameAttribute.h"
@@ -1724,7 +1723,11 @@ CEnemyInfo* CCircuitAI::GetEnemyInfo(ICoreUnit::Id unitId) const
 
 bool CCircuitAI::UnitControl(CCircuitUnit* unit, bool isEnable)
 {
-	if ((unit == nullptr)/* || (unit->GetTask()->GetType() == IUnitTask::Type::NIL)*/) {
+	if (unit == nullptr) {
+		return false;
+	}
+	assert(unit->GetTask() != nullptr);
+	if (unit->GetTask()->GetType() == IUnitTask::Type::NIL) {  // UnitControl won't work for unfinished units
 		return false;
 	}
 	if (isEnable) {
@@ -1733,8 +1736,10 @@ bool CCircuitAI::UnitControl(CCircuitUnit* unit, bool isEnable)
 		}
 		unit->GetTask()->RemoveAssignee(unit);
 	} else {
-		ITaskModule* mgr = unit->GetTask()->GetManager();
-		mgr->AssignTask(unit, new CPlayerTask(mgr));
+		if (unit->GetTask()->GetType() == IUnitTask::Type::PLAYER) {
+			return false;
+		}
+		unit->GetTask()->GetManager()->AssignPlayerTask(unit);
 	}
 	return true;
 }
