@@ -264,7 +264,7 @@ class Manager {
 				req.attackRange = parseFloat(kv[1]);
 			} break;
 			case ESquadParam::REBUILD: {
-				req.isRepeat = kv[1] != "0";
+				req.isRepeat = LuaMsg::ToBool(kv[1]);
 			} break;
 			case ESquadParam::RETREAT: {
 				req.retreat = parseFloat(kv[1]);
@@ -281,7 +281,7 @@ class Manager {
 				req.groupRange = parseFloat(kv[1]);
 			} break;
 			case ESquadParam::SAME_SPEED: {
-				req.isSameSpeed = kv[1] != "0";
+				req.isSameSpeed = LuaMsg::ToBool(kv[1]);
 			} break;
 			default: break;
 			}
@@ -723,7 +723,7 @@ class Manager {
 				squad.SetGroupRange(parseFloat(kv[1]));
 			} break;
 			case ESquadParam::SAME_SPEED: {
-				squad.SetIsSameSpeed(kv[1] != "0");
+				squad.SetIsSameSpeed(LuaMsg::ToBool(kv[1]));
 			} break;
 			default: break;
 			}
@@ -769,7 +769,7 @@ class Manager {
 				squad.pathParams.avoidThreat = parseFloat(kv[1]);
 			} break;
 			case ESquadPath::USE_END_POS: {
-				squad.pathParams.useEndPos = kv[1] != "0";
+				squad.pathParams.useEndPos = LuaMsg::ToBool(kv[1]);
 			}
 			default: break;
 			}

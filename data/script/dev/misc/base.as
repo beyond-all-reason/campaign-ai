@@ -154,7 +154,7 @@ class Manager {
 				bt.pos = ParsePosition(kv[1]);
 			} break;
 			case EPlanParam::REBUILD: {  // kv[1]="<bool>"
-				bt.isRebuild = kv[1] != "0";
+				bt.isRebuild = LuaMsg::ToBool(kv[1]);
 			} break;
 			default: break;
 			}

@@ -83,4 +83,8 @@ void Signal(ESignal sig, Id paramId, Id detailId = -1) {
 	ai.CallRules(msg);
 }
 
+bool ToBool(const string& in value) {
+	return value != "0";
+}
+
 }  // namespace LuaMsg

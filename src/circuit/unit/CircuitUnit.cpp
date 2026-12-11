@@ -321,9 +321,6 @@ void CCircuitUnit::CmdWantedSpeed(float speed)
 		return;
 	}
 	lastSpeed = speed;
-	// NOTE: unit->SetWantedMaxSpeed(speed / FRAMES_PER_SEC, true);
-	//       Engine command was deprecated.
-	//       Does WantedMaxSpeed require reset?
 	unit->ExecuteCustomCommand(CMD_WANTED_SPEED, {speed});
 }
 
