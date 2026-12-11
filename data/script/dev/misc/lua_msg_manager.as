@@ -122,7 +122,7 @@ class Manager {
 	 * LuaMsg handlers
 	 */
 	void SetAiActive(const array<string>& in params) {
-		ai.SetEngineEventsActive(params[0] != "0");
+		ai.SetEngineEventsActive(ToBool(params[0]));
 	}
 
 	void EnableUnitDefs(const array<string>& in unitDefIds) {
@@ -241,25 +241,25 @@ class Manager {
 		// params is "<isActive>=<unitId1>,<unitId2>,<unitId3>,..."
 		const array<string>@ active_units = params[0].split(SEP_KEY_VALUE);
 		const array<string>@ unitIds = active_units[1].split(SEP_SUBPARAM);
-		const bool isActive = active_units[0] != "0";
+		const bool isActive = ToBool(active_units[0]);
 		for (uint i = 0; i < unitIds.length(); ++i)
 			aiFactoryMgr.SetIsActiveFactory(parseInt(unitIds[i]), isActive);
 	}
 
 	void SetMexCap(const array<string>& in params) {
 		// params contains "<mex_percent>;<is_allyteam>"
-		aiEconomyMgr.SetMexCap(parseFloat(params[0]), params[1] != "0");
+		aiEconomyMgr.SetMexCap(parseFloat(params[0]), ToBool(params[1]));
 	}
 
 	void SetEngineEventsActive(const array<string>& in params) {
-		ai.SetEngineEventsActive(params[0] != "0");
+		ai.SetEngineEventsActive(ToBool(params[0]));
 	}
 
 	void SetUpdateLoopParams(const array<string>& in params) {
 		for (uint i = 0; i < params.length(); ++i) {
 			// params contains "<EUpdateLoopParam>=<bool>" pairs
 			const array<string>@ kv = params[i].split(LuaMsg::SEP_KEY_VALUE);
-			const bool isEnabled = kv[1] != "0";
+			const bool isEnabled = ToBool(kv[1]);
 			switch (parseInt(kv[0])) {
 			case EUpdateLoopParam::MILITARY_UPDATE_IDLE: {
 				aiMilitaryMgr.SetUpdateIdleEnabled(isEnabled);

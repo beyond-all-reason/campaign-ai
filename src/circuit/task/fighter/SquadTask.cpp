@@ -270,12 +270,16 @@ bool ISquadTask::IsMustRegroup()
 		return false;
 	}
 
+	float maxDist = (groupRange < 0.f)
+			? std::max<float>(SQUARE_SIZE * 4 * validUnits.size(), highestRange)
+			: groupRange;
+
 	if (State::REGROUP != state) {
 		groupPos = bestPlace->GetLastPos();
 		groupFrame = frame;
 	} else if (frame >= groupFrame + FRAMES_PER_SEC * 60) {
 		// eliminate buggy units
-		const float sqMaxDist = SQUARE(std::max<float>(SQUARE_SIZE * 4 * validUnits.size(), highestRange));
+		const float sqMaxDist = SQUARE(maxDist);
 		for (CCircuitUnit* unit : units) {
 			if (unit->GetCircuitDef()->IsPlane()) {
 				continue;
@@ -307,7 +311,6 @@ bool ISquadTask::IsMustRegroup()
 	bool wasRegroup = (State::REGROUP == state);
 	state = State::ROAM;
 
-	float maxDist = std::max<float>(SQUARE_SIZE * 4 * validUnits.size(), highestRange);
 	if (wasRegroup) {
 		maxDist *= 0.5f;  // hysteresis
 	}
@@ -337,6 +340,9 @@ bool ISquadTask::IsMustRegroup()
 
 void ISquadTask::ActivePath(float speed)
 {
+	if (!isSameSpeed) {
+		speed = NO_SPEED_LIMIT;
+	}
 	for (CCircuitUnit* unit : units) {
 		unit->GetTravelAct()->SetPath(pPath, speed);
 	}

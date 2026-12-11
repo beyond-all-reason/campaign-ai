@@ -43,6 +43,7 @@ CCircuitUnit::CCircuitUnit(CCircuitAI* circuit, Id unitId, Unit* unit, CCircuitD
 		, disarmFrame(-1)
 		, ammoFrame(-1)
 		, priority(-1.f)
+		, lastSpeed(cdef->GetSpeed())
 		, isDead(false)
 		, isStuck(false)
 		, isFinished(false)
@@ -316,9 +317,11 @@ void CCircuitUnit::CmdAttackGround(const AIFloat3& pos, short options, int timeo
 
 void CCircuitUnit::CmdWantedSpeed(float speed)
 {
-//	unit->SetWantedMaxSpeed(speed / FRAMES_PER_SEC, true);
-//	unit->SetWantedMaxSpeed(0.5f, true);
-//	unit->ExecuteCustomCommand(CMD_WANTED_SPEED, {speed});
+	if (lastSpeed == speed) {
+		return;
+	}
+	lastSpeed = speed;
+	unit->ExecuteCustomCommand(CMD_WANTED_SPEED, {speed});
 }
 
 void CCircuitUnit::CmdStop(short options, int timeout)

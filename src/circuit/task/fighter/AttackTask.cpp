@@ -112,7 +112,7 @@ void CAttackTask::Start(CCircuitUnit* unit)
 		return;
 	}
 	if (!pPath->posPath.empty()) {
-		unit->GetTravelAct()->SetPath(pPath, lowestSpeed);
+		unit->GetTravelAct()->SetPath(pPath, isSameSpeed ? lowestSpeed : NO_SPEED_LIMIT);
 	}
 }
 
@@ -343,8 +343,8 @@ void CAttackTask::FindTargetScripted()
 	const AIFloat3& pos = leader->GetPos(circuit->GetLastFrame());
 	SArea* area = leader->GetArea();
 	CCircuitDef* cdef = leader->GetCircuitDef();
-	const float sqRange = SQUARE(attackRange);
 	const float weaponRange = cdef->GetMaxRange() * 0.9f;
+	const float sqRange = SQUARE((attackRange < 0.f) ? weaponRange : attackRange);
 	const int canTargetCat = cdef->GetTargetCategory();
 	const int noChaseCat = cdef->GetNoChaseCategory();
 

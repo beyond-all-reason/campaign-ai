@@ -218,6 +218,7 @@ private:
 	int ammoFrame;
 
 	float priority;
+	float lastSpeed;
 
 	// ---- Bit fields ---- BEGIN
 	bool isDead : 1;

@@ -394,6 +394,30 @@ function widget:AssembleSquad()
     dm_handle.selectedWave = assambleSquadID
 end
 
+function widget:SendSameSpeed(isSame)
+    local squadID = 10
+    local msgBuilder = aiMsg.MsgBuilder.new()
+    for i = 1, 10 do
+        squadID = squadID + 1
+        msgBuilder:cmdValue(aiMsg.Topic.SQUAD_ID, squadID):cmdDict(aiMsg.Topic.SQUAD_PARAMS, {
+            [aiMsg.Squad.SAME_SPEED] = isSame and 1 or 0,
+        })
+    end
+    Spring.SendSkirmishAIMessage(teamID1, msgBuilder:toString())
+end
+
+function widget:SendRegroupRange(range)
+    local squadID = 10
+    local msgBuilder = aiMsg.MsgBuilder.new()
+    for i = 1, 10 do
+        squadID = squadID + 1
+        msgBuilder:cmdValue(aiMsg.Topic.SQUAD_ID, squadID):cmdDict(aiMsg.Topic.SQUAD_PARAMS, {
+            [aiMsg.Squad.GROUP_RANGE] = range,
+        })
+    end
+    Spring.SendSkirmishAIMessage(teamID1, msgBuilder:toString())
+end
+
 function SetSquadTask(squad, task)
     local msg = aiMsg.MsgBuilder.new()
         :cmdValue(aiMsg.Topic.SQUAD_ID, squad)
@@ -478,7 +502,8 @@ function widget:SendDozenSquads()
         squadID = squadID + 1
         CreateSquad(squadID, {4155, 1854}, 710, {
             [nameToDefID["corstorm"]] = 3,
-            [nameToDefID["corthud"]]  = 10,
+            [nameToDefID["corthud"]]  = 2,
+            [nameToDefID["corak"]]  = 3,
         })
     end
 end

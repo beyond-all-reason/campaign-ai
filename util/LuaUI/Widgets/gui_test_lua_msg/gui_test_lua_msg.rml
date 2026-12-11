@@ -73,6 +73,10 @@
                     <button onclick="widget:SendCompose2Squad2()">Comp2 Tanks</button>
                     <button onclick="widget:SendCompose3Squad2()">Comp2 Std</button>
                     <button onclick="widget:AssembleSquad()">Assemble Squad</button>
+                    <button onclick="widget:SendSameSpeed(true)">Same speed</button>
+                    <button onclick="widget:SendSameSpeed(false)">Max speed</button>
+                    <button onclick="widget:SendRegroupRange(200)">Small re-group</button>
+                    <button onclick="widget:SendRegroupRange(-1)">Default re-group</button>
                 </div>
                 <div class="grid commands">
                     <button onclick="widget:SendTaskDefend()">defend</button>
