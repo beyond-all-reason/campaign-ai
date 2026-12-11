@@ -180,6 +180,8 @@ public:
 
 	CAllyTeam* GetAllyTeam() const { return allyTeam; }
 
+	void UpdateCeasefires();
+
 	bool UnitControl(CCircuitUnit* unit, bool isEnable);
 	bool UnitControl(ICoreUnit::Id unitId, bool isEnable) { return UnitControl(GetTeamUnit(unitId), isEnable); }
 

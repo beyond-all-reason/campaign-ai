@@ -554,6 +554,7 @@ class CCircuitAI{
 	void GiveUnits(const CCircuitUnit@[]@, int);
 	bool UnitControl(CCircuitUnit@, bool);
 	bool UnitControl(int, bool);
+	void UpdateCeasefires();
 	CCircuitUnit@ GetUnitInRange(const AIFloat3&in, float, int, int, int);
 	CCircuitUnit@[]@ GetUnits(bool isMobile) const;
 	string CallRules(const string&in);
