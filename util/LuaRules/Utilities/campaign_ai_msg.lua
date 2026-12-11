@@ -152,7 +152,7 @@ local squad = { -- Squad params
 	REBUILD = 4,
 	RETREAT = 5,
 	PRIO_TARGET = 6,
-	REGATHER_DELAY = 7,
+	REPEAT_DELAY = 7,
 	GROUP_RANGE = 8,
 	SAME_SPEED = 9,
 }
