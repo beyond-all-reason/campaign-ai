@@ -59,6 +59,7 @@ class Manager {
 			{formatInt(ELuaMsg::ENABLE_UNITS_CONTROL), LuaMsgFunc(this.EnableUnitsControl)},
 			{formatInt(ELuaMsg::DISABLE_UNITS_CONTROL), LuaMsgFunc(this.DisableUnitsControl)},
 			{formatInt(ELuaMsg::SET_AI_STATE), LuaMsgFunc(this.SetAiState)},
+			{formatInt(ELuaMsg::UPDATE_CEASEFIRES), LuaMsgFunc(this.UpdateCeasefires)},
 
 			{formatInt(ELuaMsg::SET_UNITDEF_RETREAT_HP), LuaMsgFunc(this.SetUnitDefRetreat)},
 			{formatInt(ELuaMsg::SET_FACTORY_ACTIVE), LuaMsgFunc(this.SetFactoryActive)},
@@ -224,6 +225,10 @@ class Manager {
 		} break;
 		default: break;
 		}
+	}
+
+	void UpdateCeasefires(const array<string>& in params) {
+		ai.UpdateCeasefires();
 	}
 
 	void SetUnitDefRetreat(const array<string>& in params) {

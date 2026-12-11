@@ -22,6 +22,7 @@ enum ELuaMsg {
 	ENABLE_UNITS_CONTROL             =   4,  // array of unitIDs
 	DISABLE_UNITS_CONTROL            =   5,  // array of unitIDs
 	SET_AI_STATE                     =   6,  // EAIStateParam
+	UPDATE_CEASEFIRES                =   7,  // no params
 
 	SET_UNITDEF_RETREAT_HP           =  11,
 	SET_FACTORY_ACTIVE               =  12,

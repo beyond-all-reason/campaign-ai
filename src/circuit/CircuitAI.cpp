@@ -1744,6 +1744,23 @@ bool CCircuitAI::UnitControl(CCircuitUnit* unit, bool isEnable)
 	return true;
 }
 
+void CCircuitAI::UpdateCeasefires()
+{
+	for (auto& kv : enemyInfos) {
+		CEnemyInfo* enemy = kv.second;
+		const int enemyAllyTeamId = enemy->GetUnit()->GetAllyTeam();  // -1 when out of sight and not allied
+		if (enemyAllyTeamId < 0) {
+			continue;
+		}
+		const bool isMutualCeasefire = game->IsAllied(allyTeamId, enemyAllyTeamId)
+			&& game->IsAllied(enemyAllyTeamId, allyTeamId);
+		if (isMutualCeasefire) {
+			allyTeam->DyingEnemy(enemy->GetData(), lastFrame);
+		}
+	}
+	InvalidateEnemies();
+}
+
 void CCircuitAI::UpdateDyingEnemies()
 {
 	for (const CEnemyUnit* data : allyTeam->GetDyingEnemies()) {
