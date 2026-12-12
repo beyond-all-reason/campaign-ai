@@ -956,6 +956,7 @@ class SServBTask{
 	CCircuitUnit@ target;
 	float powerMod;
 	bool isInterrupt;
+	bool stop;
 	int timeout;
 }
 class CBuilderManager{

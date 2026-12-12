@@ -225,10 +225,11 @@ SServBTask Combat(float powerMod)
 	ti.powerMod = powerMod;
 	return ti;
 }
-SServBTask Wait(int timeout)
+SServBTask Wait(bool stop, int timeout)
 {
 	SServBTask ti;
 	ti.type = Task::BuildType::WAIT;
+	ti.stop = stop;
 	ti.timeout = timeout;
 	return ti;
 }

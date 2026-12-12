@@ -221,7 +221,7 @@ void IBuilderTask::Finish()
 
 		const int buildDelay = circuit->GetEconomyManager()->GetBuildDelay();
 		if (buildDelay > 0) {
-			IUnitTask* task = builderMgr->Enqueue(TaskB::Wait(buildDelay));
+			IUnitTask* task = builderMgr->Enqueue(TaskB::Wait(false, buildDelay));
 			manager->ReplaceTask(this, task);
 		}
 	}

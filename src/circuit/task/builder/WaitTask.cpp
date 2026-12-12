@@ -15,8 +15,8 @@ namespace circuit {
 
 using namespace springai;
 
-CBWaitTask::CBWaitTask(ITaskModule* mgr, int timeout)
-		: IWaitTask(mgr, false, timeout)
+CBWaitTask::CBWaitTask(ITaskModule* mgr, bool stop, int timeout)
+		: IWaitTask(mgr, stop, timeout)
 {
 }
 

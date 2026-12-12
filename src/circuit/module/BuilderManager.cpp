@@ -761,7 +761,7 @@ IUnitTask* CBuilderManager::Enqueue(const TaskB::SServBTask& ti)
 		} break;
 		default:
 		case IBuilderTask::BuildType::WAIT: {
-			task = new CBWaitTask(this, ti.timeout);
+			task = new CBWaitTask(this, ti.stop, ti.timeout);
 		} break;
 	}
 
@@ -1165,7 +1165,7 @@ IUnitTask* CBuilderManager::DefaultMakeTask(CCircuitUnit* unit)
 	pathfinder->RunQuery(circuit->GetScheduler().get(), q);
 
 	if (query == nullptr) {
-		return Enqueue(TaskB::Wait(FRAMES_PER_SEC));  // 1st run
+		return Enqueue(TaskB::Wait(false, FRAMES_PER_SEC));  // 1st run
 	}
 
 	std::shared_ptr<CQueryCostMap> pQuery = std::static_pointer_cast<CQueryCostMap>(query);

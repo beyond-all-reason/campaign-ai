@@ -14,7 +14,7 @@ namespace circuit {
 
 class CBWaitTask final: public IWaitTask {
 public:
-	CBWaitTask(ITaskModule* mgr, int timeout);
+	CBWaitTask(ITaskModule* mgr, bool stop, int timeout);
 	virtual ~CBWaitTask();
 
 	virtual void OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker) override;

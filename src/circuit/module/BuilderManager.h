@@ -68,6 +68,7 @@ namespace TaskB {
 		CCircuitUnit* target;
 		float powerMod;
 		bool isInterrupt;
+		bool stop;
 		int timeout;
 	};
 
@@ -233,10 +234,11 @@ namespace TaskB {
 		ti.powerMod = powerMod;
 		return ti;
 	}
-	static inline SServBTask Wait(int timeout)
+	static inline SServBTask Wait(bool stop, int timeout)
 	{
 		SServBTask ti;
 		ti.type = IBuilderTask::BuildType::WAIT;
+		ti.stop = stop;
 		ti.timeout = timeout;
 		return ti;
 	}
