@@ -52,6 +52,7 @@ CEconomyScript::CEconomyScript(CScriptManager* scr, CEconomyManager* mgr)
 	r = engine->RegisterObjectProperty("CEconomyManager", "bool isScriptMetal", asOFFSET(CEconomyManager, isScriptMetal)); ASSERT(r >= 0);
 	r = engine->RegisterObjectProperty("CEconomyManager", "bool isScriptEnergy", asOFFSET(CEconomyManager, isScriptEnergy)); ASSERT(r >= 0);
 	r = engine->RegisterObjectProperty("CEconomyManager", "bool isScriptEconomy", asOFFSET(CEconomyManager, isScriptEconomy)); ASSERT(r >= 0);
+	r = engine->RegisterObjectProperty("CEconomyManager", "bool isAllyBaseReclaim", asOFFSET(CEconomyManager, isAllyBaseReclaim)); ASSERT(r >= 0);
 }
 
 CEconomyScript::~CEconomyScript()

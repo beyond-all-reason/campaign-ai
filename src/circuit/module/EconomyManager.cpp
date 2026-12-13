@@ -1238,6 +1238,11 @@ IBuilderTask* CEconomyManager::UpdateMetalTasks(const AIFloat3& position, CCircu
 	return UpdateReclaimTasks(position, unit);
 }
 
+bool CEconomyManager::IsReclaimAllowed(const AIFloat3& position) const
+{
+	return isAllyBaseReclaim || !circuit->GetTerrainManager()->IsZoneAlly(position);
+}
+
 IBuilderTask* CEconomyManager::UpdateReclaimTasks(const AIFloat3& position, CCircuitUnit* unit, bool isNear)
 {
 	if (isScriptMetal) {
@@ -1277,7 +1282,9 @@ IBuilderTask* CEconomyManager::UpdateReclaimTasks(const AIFloat3& position, CCir
 	for (Feature* feature : features) {
 		AIFloat3 featPos = feature->GetPosition();
 		CTerrainManager::CorrectPosition(featPos);  // Impulsed flying feature
-		if (!terrainMgr->CanReachAtSafe2(unit, featPos, unit->GetCircuitDef()->GetBuildDistance())) {
+		if (!IsReclaimAllowed(featPos)
+			|| !terrainMgr->CanReachAtSafe2(unit, featPos, unit->GetCircuitDef()->GetBuildDistance()))
+		{
 			continue;
 		}
 		FeatureDef* featDef;

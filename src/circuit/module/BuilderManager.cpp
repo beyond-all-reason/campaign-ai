@@ -1476,7 +1476,7 @@ IBuilderTask* CBuilderManager::MakeCommTask(CCircuitUnit* unit, const CQueryCost
 	return const_cast<IBuilderTask*>(task);
 }
 
-IBuilderTask* CBuilderManager::MakeBuilderTask(CCircuitUnit* unit, const CQueryCostMap* query)
+IUnitTask* CBuilderManager::MakeBuilderTask(CCircuitUnit* unit, const CQueryCostMap* query)
 {
 	CThreatMap* threatMap = circuit->GetThreatMap();
 	threatMap->SetThreatType(unit);
@@ -1597,16 +1597,19 @@ IBuilderTask* CBuilderManager::MakeBuilderTask(CCircuitUnit* unit, const CQueryC
 		if ((unit->GetTask() != idleTask) || isNotReady) {
 			return nullptr;  // current task is in danger or unreachable
 		}
-		task = CreateBuilderTask(pos, unit);
+		return CreateBuilderTask(pos, unit);
 	}
 
 	return const_cast<IBuilderTask*>(task);
 }
 
-IBuilderTask* CBuilderManager::CreateBuilderTask(const AIFloat3& position, CCircuitUnit* unit)
+IUnitTask* CBuilderManager::CreateBuilderTask(const AIFloat3& position, CCircuitUnit* unit)
 {
 	CTerrainManager* terrainMgr = circuit->GetTerrainManager();
 	if (terrainMgr->IsZoneAlly(position)) {
+		if (!circuit->GetEconomyManager()->isAllyBaseReclaim) {
+			return Enqueue(TaskB::Wait(true, FRAMES_PER_SEC * 10));
+		}
 		return EnqueueB(TaskB::Patrol(IBuilderTask::Priority::LOW, position, FRAMES_PER_SEC * 10));
 	}
 

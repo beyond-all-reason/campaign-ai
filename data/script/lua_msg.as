@@ -30,6 +30,7 @@ enum ELuaMsg {
 	AI_UPDATE_LOOP_PARAMS            =  15,
 	AI_CONSTRUCTION_PARAMS           =  16,
 	AI_MILITARY_PARAMS               =  17,
+	SET_ALLY_BASE_RECLAIM            =  18,
 
 	// Base starts at 100
 	BASE_REGION_ID                   = 101,

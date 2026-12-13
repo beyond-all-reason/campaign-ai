@@ -133,6 +133,7 @@ public:
 	float GetEnergyPullCor() const { return energy.pull - energyPullCor; }
 	bool IsEnoughEnergy(IBuilderTask const* task, CCircuitDef const* conDef, float mod = 1.f) const;
 	bool IsEnoughEnergyIncome(CCircuitDef const* buildDef, CCircuitDef const* conDef) const;
+	bool IsReclaimAllowed(const springai::AIFloat3& position) const;
 
 	IBuilderTask* MakeEconomyTasks(const springai::AIFloat3& position, CCircuitUnit* unit);
 	IBuilderTask* UpdateMetalTasks(const springai::AIFloat3& position, CCircuitUnit* unit);
@@ -328,6 +329,7 @@ private:
 	bool isScriptMetal = false;
 	bool isScriptEnergy = false;
 	bool isScriptEconomy = false;
+	bool isAllyBaseReclaim = true;
 };
 
 } // namespace circuit

@@ -133,11 +133,14 @@ bool CBReclaimTask::Reevaluate(CCircuitUnit* unit)
 			CTerrainManager* terrainMgr = circuit->GetTerrainManager();
 			circuit->GetThreatMap()->SetThreatType(unit);
 			float minSqDist = std::numeric_limits<float>::max();
-			Resource* metalRes = circuit->GetEconomyManager()->GetMetalRes();
+			CEconomyManager* economyMgr = circuit->GetEconomyManager();
+			Resource* metalRes = economyMgr->GetMetalRes();
 			for (Feature* feature : features) {
 				AIFloat3 featPos = feature->GetPosition();
 				CTerrainManager::CorrectPosition(featPos);  // Impulsed flying feature
-				if (!terrainMgr->CanReachAtSafe2(unit, featPos, unit->GetCircuitDef()->GetBuildDistance())) {
+				if (!economyMgr->IsReclaimAllowed(featPos)
+					|| !terrainMgr->CanReachAtSafe2(unit, featPos, unit->GetCircuitDef()->GetBuildDistance()))
+				{
 					continue;
 				}
 				FeatureDef* featDef = feature->GetDef();

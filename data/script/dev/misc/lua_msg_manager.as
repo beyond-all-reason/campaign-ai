@@ -67,6 +67,7 @@ class Manager {
 			{formatInt(ELuaMsg::AI_UPDATE_LOOP_PARAMS), LuaMsgFunc(this.SetUpdateLoopParams)},
 			{formatInt(ELuaMsg::AI_CONSTRUCTION_PARAMS), LuaMsgFunc(this.SetConstructionParams)},
 			{formatInt(ELuaMsg::AI_MILITARY_PARAMS), LuaMsgFunc(this.SetMilitaryParams)},
+			{formatInt(ELuaMsg::SET_ALLY_BASE_RECLAIM), LuaMsgFunc(this.SetAllyBaseReclaim)},
 
 			{formatInt(ELuaMsg::BASE_REGION_ID), LuaMsgFunc(this.SelectBaseRegionId)},
 			{formatInt(ELuaMsg::BASE_REGION_CANCEL), LuaMsgFunc(this.BaseRegionCancel)},
@@ -357,6 +358,10 @@ class Manager {
 			default: break;
 			}
 		}
+	}
+
+	void SetAllyBaseReclaim(const array<string>& in params) {
+		aiEconomyMgr.isAllyBaseReclaim = ToBool(params[0]);
 	}
 
 	// Base
