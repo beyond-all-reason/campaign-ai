@@ -38,7 +38,7 @@ enum ESquadPath {
 }
 
 // Local enums
-enum ESquadState {CREATED, FINISHED, RETREATING}
+enum ESquadState {CREATED, FINISHED}
 
 const int TASK_NO_TAG = 0;
 const int TASK_SQUAD_TAG = 42;
@@ -124,26 +124,25 @@ class Squad {
 		fighterTask.SetTargetPos(aiSetupMgr.basePos);
 		fighterTask.attackRange = 0.f;
 		fighterTask.retreat = 0.f;
-		state = ESquadState::RETREATING;
 	}
 
 	void SetPosition(const AIFloat3& in pos) {
-		if (task.GetType() == Task::Type::FIGHTER && state != ESquadState::RETREATING)
+		if (task.GetType() == Task::Type::FIGHTER && !mgr.IsRetreating(this))
 			cast<IFighterTask>(task).SetTargetPos(pos);
 	}
 
 	void SetAttackRange(float range) {
-		if (task.GetType() == Task::Type::FIGHTER && state != ESquadState::RETREATING)
+		if (task.GetType() == Task::Type::FIGHTER && !mgr.IsRetreating(this))
 			cast<IFighterTask>(task).attackRange = range;
 	}
 
 	void SetRetreat(float value) {
-		if (task.GetType() == Task::Type::FIGHTER && state != ESquadState::RETREATING)
+		if (task.GetType() == Task::Type::FIGHTER && !mgr.IsRetreating(this))
 			cast<IFighterTask>(task).retreat = value;
 	}
 
 	void SetPriorityTarget(Id enemyId) {
-		if (task.GetType() == Task::Type::FIGHTER && state == ESquadState::FINISHED)
+		if (task.GetType() == Task::Type::FIGHTER && state == ESquadState::FINISHED && !mgr.IsRetreating(this))
 			cast<IFighterTask>(task).vipTargetId = enemyId;
 	}
 
@@ -836,7 +835,7 @@ class Manager {
 		bool success;
 		Squad@ squad = squads.find(squadId, success);
 		// NOTE: Not for a squad that is gathering, waiting to regather, or retreating already
-		if (!success || squad.task is null || squad.state != ESquadState::FINISHED)
+		if (!success || squad.task is null || squad.state != ESquadState::FINISHED || IsRetreating(squad))
 			return false;
 
 		squad.Retreat();
@@ -846,14 +845,18 @@ class Manager {
 
 	// Every way out of a retreat: arrival, a new task, a new composition, the end of the squad
 	void EndRetreat(Squad@ squad) {
-		if (squad.state != ESquadState::RETREATING)
+		int idx = retreatingSquads.findByRef(squad);
+		if (idx < 0)
 			return;
 
-		retreatingSquads.removeAt(retreatingSquads.findByRef(squad));
+		retreatingSquads.removeAt(idx);
 		IFighterTask@ fighterTask = cast<IFighterTask>(squad.task);
 		fighterTask.attackRange = squad.req.attackRange;
 		fighterTask.retreat = squad.req.retreat;
-		squad.state = ESquadState::FINISHED;
+	}
+
+	bool IsRetreating(Squad@ squad) {
+		return retreatingSquads.findByRef(squad) >= 0;
 	}
 
 	private bool IsAnyUnitInRange(Squad@ squad, const AIFloat3& in pos, float range) {
