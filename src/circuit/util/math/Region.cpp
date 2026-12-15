@@ -8,8 +8,6 @@
 #include "util/math/Region.h"
 #include "util/math/poly1tri.h"
 
-#include <algorithm>
-
 namespace geom {
 
 using namespace springai;
@@ -124,9 +122,20 @@ void CPolygon::CalcCenter()
 		center += p;
 	}
 	center /= verts.size();
-	if (!ContainsPoint(center) && !areas.empty()) {
-		const int largest = std::distance(areas.begin(), std::max_element(areas.begin(), areas.end()));
-		center = (verts[tris[largest * 3 + 0]] + verts[tris[largest * 3 + 1]] + verts[tris[largest * 3 + 2]]) / 3;
+	if (ContainsPoint(center)) {
+		return;
+	}
+
+	float maxArea = 0.f;
+	for (size_t i = 0; i + 2 < tris.size(); i += 3) {
+		const AIFloat3& a = verts[tris[i + 0]];
+		const AIFloat3& b = verts[tris[i + 1]];
+		const AIFloat3& c = verts[tris[i + 2]];
+		const float triArea = Triangulate::Area(a, b, c);
+		if (maxArea < triArea) {
+			maxArea = triArea;
+			center = (a + b + c) / 3;
+		}
 	}
 }
 
