@@ -480,6 +480,7 @@ class Manager {
 		}
 		if (poly !is null) {
 			@selBaseRegion.poly = poly;
+			aiBuilderMgr.DelAllowedZone(selBaseRegion.id);
 			aiBuilderMgr.AddAllowedZone(selBaseRegion.id, selBaseRegion.poly, selBaseRegion.allowedMask);
 		} else
 			aiBuilderMgr.SetAllowedMask(selBaseRegion.id, selBaseRegion.allowedMask);
