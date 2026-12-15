@@ -528,7 +528,7 @@ class Manager {
 		for (auto it = regions.begin(); it++;) {
 			BaseRegion@ region = it.current_value();
 			if (region.state != EBaseState::ACTIVE || region.isFull
-				|| (region.allowedMask & buildMask) != 0
+				|| (region.allowedMask & buildMask) == 0
 				|| !cond(region.poly.center))  // || !aiTerrainMgr.CanBuildAt(unit, buildDef, region.poly.center))
 			{
 				continue;
