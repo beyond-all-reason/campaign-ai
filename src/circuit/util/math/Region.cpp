@@ -8,6 +8,8 @@
 #include "util/math/Region.h"
 #include "util/math/poly1tri.h"
 
+#include <algorithm>
+
 namespace geom {
 
 using namespace springai;
@@ -27,6 +29,10 @@ CPolygon::CPolygon(F3Vec&& points)
 		center += p;
 	}
 	center /= verts.size();
+	if (!ContainsPoint(center) && !areas.empty()) {
+		const int largest = std::distance(areas.begin(), std::max_element(areas.begin(), areas.end()));
+		center = (verts[tris[largest * 3 + 0]] + verts[tris[largest * 3 + 1]] + verts[tris[largest * 3 + 2]]) / 3;
+	}
 
 	float maxSqDist = 0.0f;
 	for (const AIFloat3& p : verts) {
