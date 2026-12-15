@@ -123,6 +123,7 @@ class Squad {
 		IFighterTask@ fighterTask = cast<IFighterTask>(task);
 		fighterTask.SetTargetPos(aiSetupMgr.basePos);
 		fighterTask.attackRange = 0.f;
+		fighterTask.baseDefRange = 0.f;
 		fighterTask.retreat = 0.f;
 	}
 
@@ -852,6 +853,7 @@ class Manager {
 		retreatingSquads.removeAt(idx);
 		IFighterTask@ fighterTask = cast<IFighterTask>(squad.task);
 		fighterTask.attackRange = squad.req.attackRange;
+		fighterTask.baseDefRange = -1.f;
 		fighterTask.retreat = squad.req.retreat;
 	}
 
