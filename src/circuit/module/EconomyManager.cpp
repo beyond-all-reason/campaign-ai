@@ -14,7 +14,6 @@
 #include "setup/SetupManager.h"
 #include "resource/MetalManager.h"
 #include "resource/EnergyManager.h"
-#include "resource/EnergyGrid.h"
 #include "task/builder/FactoryTask.h"
 #include "terrain/TerrainManager.h"
 #include "CircuitAI.h"
@@ -38,15 +37,11 @@ namespace circuit {
 
 using namespace springai;
 
-#define PYLON_RANGE		500.0f
-
 const char* RES_NAME_METAL = "Metal";
 const char* RES_NAME_ENERGY = "Energy";
 
 CEconomyManager::CEconomyManager(CCircuitAI* circuit)
 		: IModule(circuit, new CEconomyScript(circuit->GetScriptManager(), this))
-		, energyGrid(nullptr)
-		, pylonDef(nullptr)
 		, mexCount(0)
 		, indexRes(0)
 		, metalProduced(.0f)
@@ -250,7 +245,6 @@ void CEconomyManager::InitHandlers()
 	float minEInc;
 	ReadConfig(minEInc);
 
-	float maxAreaDivCost = .0f;
 	const float avgWind = (circuit->GetMap()->GetMaxWind() + circuit->GetMap()->GetMinWind()) * 0.5f;
 
 	for (CCircuitDef& cdef : circuit->GetCircuitDefs()) {
@@ -262,20 +256,6 @@ void CEconomyManager::InitHandlers()
 			//        Or have a list of handlers instead of single handler per event.
 			//        Issue: armfus is energy and e-store.
 			bool isCategoryAssigned = false;
-
-			// pylon
-			auto it = customParams.find("pylonrange");
-			if (it != customParams.end()) {
-				const float range = utils::string_to_float(it->second);
-				float areaDivCost = M_PI * SQUARE(range) / cdef.GetCostM();
-				if (maxAreaDivCost < areaDivCost) {
-					maxAreaDivCost = areaDivCost;
-					pylonDef = &cdef;  // armestor
-					pylonRange = range;
-					// Is it cdef.IncPurpose(); ?
-				}
-				SetBuildTypeToDef(cdef.GetId(), IBuilderTask::BuildType::PYLON);
-			}
 
 			// mex
 			// BA: float metalConverts = unitDef->GetMakesResource(metalRes);
@@ -301,7 +281,7 @@ void CEconomyManager::InitHandlers()
 			// energy
 			// BA: float netEnergy = unitDef->GetResourceMake(energyRes) - unitDef->GetUpkeep(energyRes);
 			cdef.SetIsWind(cdef.GetDef()->GetWindResourceGenerator(energyRes) > minEInc);
-			it = customParams.find("income_energy");
+			auto it = customParams.find("income_energy");
 			if (((it != customParams.end()) && (utils::string_to_float(it->second) > minEInc))
 				|| (cdef.GetDef()->GetResourceMake(energyRes) - cdef.GetUpkeepE() > minEInc)
 				|| (cdef.IsWind() && (avgWind > minEInc))
@@ -402,10 +382,6 @@ void CEconomyManager::InitHandlers()
 			sideInfo.geoDef = sideInfo.defaultDef;
 		}
 	}
-	if (pylonDef == nullptr) {
-		pylonDef = sideInfos[0].defaultDef;
-		pylonRange = PYLON_RANGE;
-	}
 	// FIXME: BA
 }
 
@@ -450,7 +426,6 @@ void CEconomyManager::ReadConfig(float& outMinEInc)
 	costRatio = energy.get("cost_ratio", 0.05f).asFloat();
 	ecoEMRatio = energy.get("em_ratio", 0.08f).asFloat();
 	clusterRange = econ.get("cluster_range", 950.f).asFloat();
-	pylonLinkInc = energy.get("link_inc", 16.0f).asFloat();
 
 	std::string type = circuit->GetTerrainManager()->IsWaterMap() ? "water" : "land";
 	const Json::Value& surf = energy[type];
@@ -600,8 +575,6 @@ void CEconomyManager::InitEconomyScores()
 
 void CEconomyManager::Init()
 {
-	energyGrid = circuit->GetAllyTeam()->GetEnergyGrid().get();
-
 	const size_t clSize = circuit->GetMetalManager()->GetClusters().size();
 	clusterInfos.resize(clSize, {nullptr, -FRAMES_PER_SEC});
 	const size_t spSize = circuit->GetMetalManager()->GetSpots().size();
@@ -997,8 +970,7 @@ bool CEconomyManager::IsIgnorePull(const IBuilderTask* task) const
 	if (mexMax != std::numeric_limits<decltype(mexMax)>::max()) {
 		return false;
 	}
-	return ((task->GetBuildType() == IBuilderTask::BuildType::MEX) ||
-			(task->GetBuildType() == IBuilderTask::BuildType::PYLON));
+	return task->GetBuildType() == IBuilderTask::BuildType::MEX;
 }
 
 bool CEconomyManager::IsIgnoreStallingPull(const IBuilderTask* task) const
@@ -1006,9 +978,7 @@ bool CEconomyManager::IsIgnoreStallingPull(const IBuilderTask* task) const
 //	if (mexMax != std::numeric_limits<decltype(mexMax)>::max()) {
 //		return false;  // NOTE: may completely block expansion
 //	}
-	if ((task->GetBuildType() == IBuilderTask::BuildType::MEX) ||
-		(task->GetBuildType() == IBuilderTask::BuildType::PYLON))
-	{
+	if (task->GetBuildType() == IBuilderTask::BuildType::MEX) {
 		return true;
 	}
 	return ((task->GetBuildType() == IBuilderTask::BuildType::ENERGY) &&
@@ -1693,55 +1663,6 @@ IBuilderTask* CEconomyManager::UpdateStorageTasks()
 	}
 
 	return builderMgr->FindStorageTaskSite(storeDef, circuit->GetSetupManager()->GetBasePos());
-}
-
-// TODO: This is Zero-K energy pylons, that aren't present in BAR at the moment.
-//       Was invoked from UpdateStorageTasks. Clean up required.
-IBuilderTask* CEconomyManager::UpdatePylonTasks()
-{
-	CBuilderManager* builderMgr = circuit->GetBuilderManager();
-	if (!builderMgr->CanEnqueueTask()) {
-		return nullptr;
-	}
-
-	const float energyIncome = GetAvgEnergyIncome();
-	const float metalIncome = std::min(GetAvgMetalIncome(), energyIncome);
-	if (metalIncome < pylonLinkInc) {
-		return nullptr;
-	}
-
-	const float cost = pylonDef->GetCostM();
-	unsigned count = builderMgr->GetBuildPower() / cost * 8 + 1;
-	if (builderMgr->GetTasks(IBuilderTask::BuildType::PYLON).size() >= count) {
-		return nullptr;
-	}
-
-	energyGrid->SetAuthority(circuit);
-	energyGrid->Update();
-
-	CCircuitDef* buildDef;
-	AIFloat3 buildPos;
-	IGridLink* link = energyGrid->GetLinkToBuild(buildDef, buildPos);
-	if ((link == nullptr) || (buildDef == nullptr)) {
-		return nullptr;
-	}
-
-	if (geom::is_valid(buildPos)) {
-		IBuilderTask::Priority priority = metalIncome < 40 ? IBuilderTask::Priority::NORMAL : IBuilderTask::Priority::HIGH;
-		return builderMgr->Enqueue(TaskB::Pylon(priority, buildDef, buildPos, link, buildDef->GetCostM()));
-	} else {
-		link->SetValid(false);
-		energyGrid->SetForceRebuild(true);
-		// TODO: Optimize: when invalid link appears start watchdog gametask
-		//       that will traverse invalidLinks vector and enable link on timeout.
-		//       When invalidLinks is empty remove watchdog gametask.
-		circuit->GetScheduler()->RunJobAfter(CScheduler::GameJob([link](CEnergyGrid* energyGrid) {
-			link->SetValid(true);
-			energyGrid->SetForceRebuild(true);
-		}, energyGrid), FRAMES_PER_SEC * 120);
-	}
-
-	return nullptr;
 }
 
 IBuilderTask* CEconomyManager::CheckMobileAssistRequired(const AIFloat3& position, CCircuitUnit* unit)

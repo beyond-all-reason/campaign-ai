@@ -37,10 +37,7 @@
 
 		"cost_ratio": 0.05,  // default condition, minimum energy income to cost ratio
 
-		"em_ratio": 0.08,  // energy to metal ratio, used with UnitDef.build_speed
-
-		"link_inc": 16.0,  // minimum metal-income for energy linking
-		"pylon": []
+		"em_ratio": 0.08  // energy to metal ratio, used with UnitDef.build_speed
 	},
 
 	"cluster_range": 800.0,  // 950.0  // maximum distance between 2 points in hierarchical cluster
@@ -75,7 +72,7 @@
 	"ms_pull": [[0.57, 0.0], [0.66, 0.34]],
 
 	// Max percent of mexes circuit team allowed to take.
-	// If its <1.0 then expansion obeys ms_pull rule, if >=1.0 then ms_pull doesn't affect expansion (mex, pylon, energy).
+	// If its <1.0 then expansion obeys ms_pull rule, if >=1.0 then ms_pull doesn't affect expansion (mex, energy).
 	// [<cap_percent>, <is_ally_cap>]
 	"mex_max": [2.0, false],  // 200%
 

@@ -15,7 +15,6 @@
 #include "module/BuilderManager.h"
 #include "module/MilitaryManager.h"
 #include "resource/MetalManager.h"
-#include "resource/EnergyGrid.h"
 #include "setup/SetupManager.h"
 #include "terrain/TerrainManager.h"
 #include "terrain/path/PathFinder.h"
@@ -40,7 +39,6 @@ IBuilderTask::BuildName IBuilderTask::buildNames = {
 	{"factory", IBuilderTask::BuildType::FACTORY},
 	{"nano",    IBuilderTask::BuildType::NANO},
 	{"store",   IBuilderTask::BuildType::STORE},
-	{"pylon",   IBuilderTask::BuildType::PYLON},
 	{"energy",  IBuilderTask::BuildType::ENERGY},
 	{"geo",     IBuilderTask::BuildType::GEO},
 	{"defence", IBuilderTask::BuildType::DEFENCE},
@@ -708,54 +706,6 @@ void IBuilderTask::ExecuteChain(SBuildChain* chain)
 				if (terrainMgr->IsZoneAllowed(buildPos, mask)) {
 					circuit->GetBuilderManager()->Enqueue(TaskB::Common(IBuilderTask::BuildType::ENERGY,
 							IBuilderTask::Priority::NORMAL, energyDef, buildPos, SQUARE_SIZE * 8.0f, true));
-				}
-			}
-		}
-	}
-
-	if (chain->isPylon) {
-		bool foundPylon = false;
-		CEconomyManager* economyMgr = circuit->GetEconomyManager();
-		CCircuitDef* pylonDef = economyMgr->GetPylonDef();
-		if (pylonDef->IsAvailable(circuit->GetLastFrame())) {
-			float ourRange = economyMgr->GetEnergyGrid()->GetPylonRange(buildDef->GetId());
-			float pylonRange = economyMgr->GetPylonRange();
-			float radius = pylonRange + ourRange;
-			const int frame = circuit->GetLastFrame();
-			circuit->UpdateFriendlyUnits();
-			auto& units = circuit->GetCallback()->GetFriendlyUnitsIn(buildPos, radius);
-			for (Unit* u : units) {
-				CAllyUnit* p = circuit->GetFriendlyUnit(u);
-				if (p == nullptr) {
-					continue;
-				}
-				// NOTE: Is SqDistance2D necessary? Or must subtract model radius of pylon from "radius" variable
-				//        @see rts/Sim/Misc/QaudField.cpp
-				//        ...CQuadField::GetUnitsExact(const float3& pos, float radius, bool spherical)
-				//        const float totRad = radius + u->radius; -- suspicious
-				if ((*p->GetCircuitDef() == *pylonDef) && (geom::is_in_range(buildPos, p->GetPos(frame), radius))) {
-					foundPylon = true;
-					break;
-				}
-			}
-			utils::free(units);
-			if (!foundPylon) {
-				AIFloat3 pos = buildPos;
-				CMetalManager* metalMgr = circuit->GetMetalManager();
-				int index = metalMgr->FindNearestCluster(pos);
-				if (index >= 0) {
-					const AIFloat3& clPos = metalMgr->GetClusters()[index].position;
-					AIFloat3 dir = clPos - pos;
-					float dist = ourRange /*+ pylonRange*/ + pylonRange * 1.8f;
-					if (dir.SqLength2D() < dist * dist) {
-						pos = (pos /*+ dir.Normalize2D() * (ourRange - pylonRange)*/ + clPos) * 0.5f;
-					} else {
-						pos += dir.Normalize2D() * (ourRange + pylonRange) * 0.9f;
-					}
-				}
-				SBlockingMap::SM mask = static_cast<SBlockingMap::SM>(terrainMgr->GetStructMask(pylonDef->GetId()));
-				if (terrainMgr->IsZoneAllowed(pos, mask)) {
-					circuit->GetBuilderManager()->Enqueue(TaskB::Pylon(IBuilderTask::Priority::HIGH, pylonDef, pos, nullptr, 1.0f));
 				}
 			}
 		}

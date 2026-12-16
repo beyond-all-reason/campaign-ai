@@ -24,16 +24,16 @@ namespace circuit {
 
 struct SBlockingMap {
 	enum class StructType: unsigned short {
-		FACTORY = 0, MEX, GEO, PYLON,
+		FACTORY = 0, MEX, GEO, RESERVED,
 		CONVERT, ENGY_LOW, ENGY_MID, ENGY_HIGH,
 		DEF_LOW, DEF_MID, DEF_HIGH, SPECIAL,
-		NANO, TERRA, UNKNOWN, RESERVED, _SIZE_
+		NANO, TERRA, UNKNOWN, _SIZE_
 	};
 	enum class StructMask: unsigned short {NONE = 0x0000, ALL = 0xFFFF,
-		FACTORY = 0x0001,      MEX = 0x0002,      GEO = 0x0004,     PYLON = 0x0008,
+		FACTORY = 0x0001,      MEX = 0x0002,      GEO = 0x0004,  RESERVED = 0x0008,
 		CONVERT = 0x0010, ENGY_LOW = 0x0020, ENGY_MID = 0x0040, ENGY_HIGH = 0x0080,
 		DEF_LOW = 0x0100,  DEF_MID = 0x0200, DEF_HIGH = 0x0400,   SPECIAL = 0x0800,
-		   NANO = 0x1000,    TERRA = 0x2000,  UNKNOWN = 0x4000,  RESERVED = 0x8000};
+		   NANO = 0x1000,    TERRA = 0x2000,  UNKNOWN = 0x4000};
 	using ST = std::underlying_type<StructType>::type;
 	using SM = std::underlying_type<StructMask>::type;
 	using StructTypes = std::map<std::string, StructType>;

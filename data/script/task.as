@@ -19,7 +19,6 @@ enum BuildType {
 	FACTORY = 0,
 	NANO,
 	STORE,
-	PYLON,
 	ENERGY,
 	GEO,
 	GEOUP,
@@ -110,22 +109,6 @@ SBuildTask Factory(Task::Priority priority, CCircuitDef@ buildDef,
 	@ti.reprDef = reprDef;
 	ti.shake = shake;
 	ti.isPlop = isPlop;
-	ti.isActive = isActive;
-	ti.timeout = timeout;
-	return ti;
-}
-SBuildTask Pylon(Task::Priority priority, CCircuitDef@ buildDef,
-		const AIFloat3& in position/*, IGridLink@ link*/, float cost,
-		bool isActive = true, int timeout = ASSIGN_TIMEOUT)
-{
-	SBuildTask ti;
-	ti.type = Task::BuildType::PYLON;
-	ti.priority = priority;
-	@ti.buildDef = buildDef;
-	ti.position = position;
-	ti.cost.metal = cost;
-	ti.cost.energy = 0.f;
-// 	@ti.link = link;
 	ti.isActive = isActive;
 	ti.timeout = timeout;
 	return ti;

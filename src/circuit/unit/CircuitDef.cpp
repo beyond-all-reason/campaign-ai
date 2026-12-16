@@ -162,7 +162,6 @@ CCircuitDef::CCircuitDef(CCircuitAI* circuit, UnitDef* def, std::unordered_set<I
 		, isAbleToDive(false)
 		, isMex(false)
 		, isWind(false)
-		, isPylon(false)
 		, isAssist(false)
 		, isRadar(false)
 		, isSonar(false)

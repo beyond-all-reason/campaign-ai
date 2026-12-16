@@ -27,7 +27,6 @@
 #ifdef DEBUG_VIS
 #include "map/InfluenceMap.h"
 #include "map/ThreatMap.h"
-#include "resource/EnergyGrid.h"
 #endif  // DEBUG_VIS
 
 #include "spring/SpringCallback.h"
@@ -944,7 +943,6 @@ int CCircuitAI::Update(int frame)
 
 #ifdef DEBUG_VIS
 	if (frame % FRAMES_PER_SEC == 0) {
-		allyTeam->GetEnergyGrid()->UpdateVis();
 		debugDrawer->Refresh();
 	}
 #endif
@@ -984,10 +982,6 @@ int CCircuitAI::Message(int playerId, const char* message)
 	const char cmdWIDraw[]  = "~widraw";  // widget influence draw
 	const char cmdWIDiv[]   = "~widiv";
 	const char cmdWIPrint[] = "~wiprint";
-
-	const char cmdGrid[]    = "~grid";
-	const char cmdNode[]    = "~node";
-	const char cmdLink[]    = "~link";
 
 	const char cmdName[]    = "~name";
 	const char cmdEnd[]     = "~end";
@@ -1120,26 +1114,6 @@ int CCircuitAI::Message(int playerId, const char* message)
 		if (teamId == atoi((const char*)&message[strlen(cmdWIPrint) + 1])) {
 			mapManager->GetInflMap()->ToggleWidgetPrint();
 		}
-	}
-
-	else if (strncmp(message, cmdGrid, strlen(cmdGrid)) == 0) {
-		auto selection = callback->GetSelectedUnits();
-		if (!selection.empty()) {
-			if (selection[0]->GetAllyTeam() == allyTeamId) {
-				allyTeam->GetEnergyGrid()->ToggleVis();
-			}
-			utils::free_clear(selection);
-		} else if (allyTeam->GetEnergyGrid()->IsVis()) {
-			allyTeam->GetEnergyGrid()->ToggleVis();
-		}
-	}
-	else if (strncmp(message, cmdNode, strlen(cmdNode)) == 0) {
-		const AIFloat3 dbgPos = map->GetMousePos();
-		economyManager->GetEnergyGrid()->DrawNodePylons(dbgPos);
-	}
-	else if (strncmp(message, cmdLink, strlen(cmdLink)) == 0) {
-		const AIFloat3 dbgPos = map->GetMousePos();
-		economyManager->GetEnergyGrid()->DrawLinkPylons(dbgPos);
 	}
 
 	else if (strncmp(message, cmdName, strlen(cmdName)) == 0) {
