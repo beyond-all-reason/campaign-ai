@@ -45,12 +45,12 @@ enum EConstructParam {
 }
 
 enum EMilitaryParam {
-	SCOUTS_COUNT = 1,
-	ATTACK_POWER = 2,
-	RAID_POWER   = 3,
-	CAN_SCOUT    = 4,
-	CAN_RAID     = 5,
-	CAN_ATTACK   = 6,
+	CAN_SCOUT    = 1,
+	CAN_RAID     = 2,
+	CAN_ATTACK   = 3,
+	SCOUTS_COUNT = 4,
+	ATTACK_POWER = 5,
+	RAID_POWER   = 6,
 }
 
 class Manager {
@@ -357,15 +357,6 @@ class Manager {
 			// params contains "<EMilitaryParam>=<value>" pairs
 			const array<string>@ kv = params[i].split(LuaMsg::SEP_KEY_VALUE);
 			switch (parseInt(kv[0])) {
-			case EMilitaryParam::SCOUTS_COUNT: {
-				aiMilitaryMgr.quota.scout = parseInt(kv[1]);
-			} break;
-			case EMilitaryParam::ATTACK_POWER: {
-				aiMilitaryMgr.quota.attack = parseFloat(kv[1]);
-			} break;
-			case EMilitaryParam::RAID_POWER: {
-				aiMilitaryMgr.quota.raid.min = parseFloat(kv[1]);
-			} break;
 			case EMilitaryParam::CAN_SCOUT: {
 				aiMilitaryMgr.SetScoutEnabled(ToBool(kv[1]));
 			} break;
@@ -374,6 +365,15 @@ class Manager {
 			} break;
 			case EMilitaryParam::CAN_ATTACK: {
 				aiMilitaryMgr.SetAttackEnabled(ToBool(kv[1]));
+			} break;
+			case EMilitaryParam::SCOUTS_COUNT: {
+				aiMilitaryMgr.quota.scout = parseInt(kv[1]);
+			} break;
+			case EMilitaryParam::ATTACK_POWER: {
+				aiMilitaryMgr.quota.attack = parseFloat(kv[1]);
+			} break;
+			case EMilitaryParam::RAID_POWER: {
+				aiMilitaryMgr.quota.raid.min = parseFloat(kv[1]);
 			} break;
 			default: break;
 			}
