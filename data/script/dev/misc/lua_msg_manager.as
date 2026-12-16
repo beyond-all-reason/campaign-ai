@@ -91,6 +91,8 @@ class Manager {
 			{formatInt(ELuaMsg::SQUAD_PATH_PARAMS), LuaMsgFunc(this.SquadPathParams)},
 			{formatInt(ELuaMsg::SQUAD_ESCORT), LuaMsgFunc(this.SquadEscort)},
 			{formatInt(ELuaMsg::SQUAD_RETREAT), LuaMsgFunc(this.SquadRetreat)},
+			{formatInt(ELuaMsg::SQUAD_ROUTE), LuaMsgFunc(this.SquadRoute)},
+			{formatInt(ELuaMsg::SQUAD_PATROL), LuaMsgFunc(this.SquadPatrol)},
 
 			{formatInt(ELuaMsg::BUILD_REGION_ID), LuaMsgFunc(this.MakeBuildRegion)},
 			{formatInt(ELuaMsg::BUILD_REGION_CLEAR), LuaMsgFunc(this.BuildRegionClear)},
@@ -310,7 +312,7 @@ class Manager {
 		for (uint i = 0; i < params.length(); ++i) {
 			// params contains "<EConstructParam>=<bool>" pairs
 			const array<string>@ kv = params[i].split(LuaMsg::SEP_KEY_VALUE);
-			const bool isScripted = kv[1] == "0";
+			const bool isScripted = !ToBool(kv[1]);
 			switch (parseInt(kv[0])) {
 			case EConstructParam::RECRUIT: {
 				Factory::isRecruitScripted = isScripted;
@@ -445,6 +447,14 @@ class Manager {
 
 	void SquadRetreat(const array<string>& in params) {
 		Squad::mgr.RetreatSquadId(parseInt(params[0]));
+	}
+
+	void SquadRoute(const array<string>& in params) {
+		Squad::mgr.SetSquadRoute(params);
+	}
+
+	void SquadPatrol(const array<string>& in params) {
+		Squad::mgr.SetSquadPatrol(params);
 	}
 
 	// Region

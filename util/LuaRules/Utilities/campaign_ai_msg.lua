@@ -54,6 +54,8 @@ local topic = { -- Message topic
 	SQUAD_PATH_PARAMS = 215,
 	SQUAD_ESCORT = 216,
 	SQUAD_RETREAT = 217,
+	SQUAD_ROUTE = 218,
+	SQUAD_PATROL = 219,
 
 	-- Region starts at 300
 	BUILD_REGION_ID = 301,

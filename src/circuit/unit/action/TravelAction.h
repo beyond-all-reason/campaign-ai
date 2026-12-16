@@ -26,7 +26,7 @@ public:
 
 	virtual void OnEnd() override;
 
-	void SetPath(const std::shared_ptr<CPathInfo>& pPath, float speed = NO_SPEED_LIMIT);
+	virtual void SetPath(const std::shared_ptr<CPathInfo>& pPath, float speed = NO_SPEED_LIMIT);
 	const std::shared_ptr<CPathInfo>& GetPath() const { return pPath; }
 
 	// Force move-orders

@@ -16,6 +16,8 @@
 #include "terrain/path/QueryPathMulti.h"
 #include "unit/action/FightAction.h"
 #include "unit/action/MoveAction.h"
+#include "unit/action/PatrolAction.h"
+#include "unit/action/RouteAction.h"
 #include "unit/action/SupportAction.h"
 #include "unit/enemy/EnemyUnit.h"
 #include "unit/CircuitUnit.h"
@@ -169,6 +171,10 @@ void CDefendTask::Update()
 		}
 	}
 
+	if (isRouteScripted) {
+		return;
+	}
+
 	/*
 	 * Update target
 	 */
@@ -216,6 +222,35 @@ void CDefendTask::SetTargetPos(const AIFloat3& pos)
 {
 	targetPos = pos;
 	position = pos;
+}
+
+void CDefendTask::SetRoute(const std::vector<AIFloat3>&& waypoints, bool isLoop)
+{
+	isRouteScripted = !waypoints.empty();
+	if (!isRouteScripted) {
+		return;
+	}
+	CPathFinder* pathfinder = manager->GetCircuit()->GetPathfinder();
+	pPath = std::make_shared<CPathInfo>();
+	for (const AIFloat3& pos : waypoints) {
+		pPath->PushPos(pos, pathfinder);
+	}
+	if (isLoop) {
+		for (CCircuitUnit* unit : units) {
+			unit->ClearAct();  // FIXME: removes DGun action
+			CPatrolAction* patrolAct = new CPatrolAction(unit, SQUARE_SIZE * 32);
+			patrolAct->SetPoints(waypoints);
+			unit->PushTravelAct(patrolAct);
+		}
+	} else {
+		for (CCircuitUnit* unit : units) {
+			unit->ClearAct();  // FIXME: removes DGun action
+			CRouteAction* routeAct = new CRouteAction(unit, SQUARE_SIZE * 32);
+			routeAct->SetPath(pPath, lowestSpeed);
+			routeAct->InitPathIterator();
+			unit->PushTravelAct(routeAct);
+		}
+	}
 }
 
 void CDefendTask::Merge(ISquadTask* task)
@@ -384,9 +419,14 @@ bool CDefendTask::FindTargetScripted()
 	SArea* area = leader->GetArea();
 	CCircuitDef* cdef = leader->GetCircuitDef();
 
-	const AIFloat3& pos = leader->GetPos(circuit->GetLastFrame());
+	const AIFloat3& pos = (targetAnchorRange < 0.f)
+			? leader->GetPos(circuit->GetLastFrame())
+			: targetAnchor;
 	const float weaponRange = cdef->GetMaxRange() * 0.9f;
-	const float sqRange = SQUARE((attackRange < 0.f) ? weaponRange : attackRange);
+	const float range = (targetAnchorRange < 0.f)
+			? ((attackRange < 0.f) ? weaponRange : attackRange)
+			: targetAnchorRange;
+	const float sqRange = SQUARE(range);
 	const int canTargetCat = cdef->GetTargetCategory();
 	const int noChaseCat = cdef->GetNoChaseCategory();
 
@@ -440,6 +480,12 @@ bool CDefendTask::FindTargetScripted()
 	if (bestTarget != nullptr) {
 		SetTarget(bestTarget);
 		foundPos = bestTarget->GetPos();
+		if (targetAnchorRange < 0.f) {
+			targetAnchorRange = range * 1.1;  // +10% hysteresis
+			targetAnchor = pos;
+		}
+	} else {
+		targetAnchorRange = -1.f;
 	}
 
 	return !enemyPositions.empty();

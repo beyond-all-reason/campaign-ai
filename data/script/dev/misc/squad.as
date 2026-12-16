@@ -114,7 +114,17 @@ class Squad {
 	}
 
 	void SetEscort(Id vipId) {
- 		ChangeTask(TaskF::Guard(vipId));
+		ChangeTask(TaskF::Guard(vipId));
+	}
+
+	void SetRoute(const array<AIFloat3>& in waypoints) {
+		if (task.GetType() == Task::Type::FIGHTER && cast<IFighterTask>(task).GetFightType() == Task::FightType::DEFEND)
+			cast<CDefendTask>(task).SetRoute(waypoints);
+	}
+
+	void SetPatrol(const array<AIFloat3>& in waypoints) {
+		if (task.GetType() == Task::Type::FIGHTER && cast<IFighterTask>(task).GetFightType() == Task::FightType::DEFEND)
+			cast<CDefendTask>(task).SetPatrol(waypoints);
 	}
 
 	// The whole squad pulls back to the base: no targets on the way, no unit leaves it on low health.
@@ -868,6 +878,39 @@ class Manager {
 				return true;
 		}
 		return false;
+	}
+
+	private array<AIFloat3>@ ParseWaypoints(const array<string>& in posValues) {
+		// posValues contains "<x1>;<z1>;<x2>;<z2>;<x3>;<z3>" array
+		array<AIFloat3>@ waypoints = array<AIFloat3>();
+		uint len = posValues.length() / 2;
+		waypoints.reserve(len);
+		for (uint i = 0; i < len; ++i) {
+			const float x = parseFloat(posValues[i * 2 + 0]);
+			const float z = parseFloat(posValues[i * 2 + 1]);
+			waypoints.insertLast(AIFloat3(x, 0.f, z));
+		}
+		return waypoints;
+	}
+
+	// Invoked by LuaMsg::Manager::SquadRoute
+	bool SetSquadRoute(const array<string>& in posValues) {
+		if (selSquad is null)
+			return false;
+
+		const array<AIFloat3>@ waypoints = ParseWaypoints(posValues);
+		selSquad.SetRoute(waypoints);
+		return true;
+	}
+
+	// Invoked by LuaMsg::Manager::SquadPatrol
+	bool SetSquadPatrol(const array<string>& in posValues) {
+		if (selSquad is null)
+			return false;
+
+		const array<AIFloat3>@ waypoints = ParseWaypoints(posValues);
+		selSquad.SetPatrol(waypoints);
+		return true;
 	}
 
 	// Invoked by Military::AiTaskZoneChanged
