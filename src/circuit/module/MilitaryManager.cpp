@@ -1850,14 +1850,11 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 							break;
 						}
 					}
-					if (task == nullptr) {
+					if ((task == nullptr) && IsFightTypeEnabled(IFighterTask::FightType::RAID)) {
 //						if (GetTasks(IFighterTask::FightType::RAID).empty()
 //							|| enemyMgr->IsEnemyNear(unit->GetPos(circuit->GetLastFrame())))
 //						{
-							const float power = IsFightTypeEnabled(IFighterTask::FightType::RAID)
-									? raid.min
-									: std::numeric_limits<float>::max();
-							task = Enqueue(TaskF::Defend(IFighterTask::FightType::RAID, power));
+							task = Enqueue(TaskF::Defend(IFighterTask::FightType::RAID, raid.min));
 //						}
 					}
 				} break;
