@@ -11,7 +11,6 @@
 #include "map/ThreatMap.h"
 #include "resource/MetalManager.h"
 #include "resource/EnergyManager.h"
-#include "resource/EnergyGrid.h"
 #include "scheduler/Scheduler.h"
 #include "setup/DefenceData.h"
 #include "setup/SetupManager.h"
@@ -88,8 +87,6 @@ void CAllyTeam::Init(CCircuitAI* circuit, float decloakRadius)
 	}
 
 	energyManager = std::make_shared<CEnergyManager>(circuit, &circuit->GetGameAttribute()->GetEnergyData());
-	energyGrid = std::make_shared<CEnergyGrid>(circuit);
-	energyGrid->ReadConfig();
 	defence = std::make_shared<CDefenceData>(circuit);
 	defence->ReadConfig(circuit);
 	pathfinder = std::make_shared<CPathFinder>(&circuit->GetGameAttribute()->GetTerrainData(), circuit->GetScheduler()->GetMaxWorkThreads());
@@ -132,7 +129,6 @@ void CAllyTeam::Release()
 	mapManager = nullptr;
 	metalManager = nullptr;
 	energyManager = nullptr;
-	energyGrid = nullptr;
 	defence = nullptr;
 	pathfinder = nullptr;
 	factoryData = nullptr;
@@ -438,7 +434,6 @@ void CAllyTeam::ApplyAuthority(CCircuitAI* newOwner)
 	mapManager->SetAuthority(newOwner);
 	metalManager->SetAuthority(newOwner);
 	energyManager->SetAuthority(newOwner);
-	energyGrid->SetAuthority(newOwner);
 
 	UpdateFriendlyUnits();
 	enemyManager->ApplyAuthority(newOwner);

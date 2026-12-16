@@ -35,7 +35,6 @@ public:
 		FACTORY = 0,
 		NANO,
 		STORE,
-		PYLON,
 		ENERGY,
 		GEO,
 		GEOUP,

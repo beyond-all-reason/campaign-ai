@@ -33,7 +33,6 @@ extern const char* RES_NAME_ENERGY;
 class IBuilderTask;
 class IMainJob;
 class CBFactoryTask;
-class CEnergyGrid;
 
 class CEconomyManager final: public IModule {
 public:
@@ -68,9 +67,7 @@ public:
 
 	springai::Resource* GetMetalRes() const { return metalRes; }
 	springai::Resource* GetEnergyRes() const { return energyRes; }
-	CEnergyGrid* GetEnergyGrid() const { return energyGrid; }
 	float GetClusterRange() const { return clusterRange; }
-	float GetPylonRange() const { return pylonRange; }
 	float GetMetalMake(CCircuitDef* cdef) const;  // Script API
 	float GetEnergyMake(CCircuitDef* cdef) const;  // Script API
 	CCircuitDef* GetLowEnergy(const springai::AIFloat3& pos, float& outMake, const CCircuitUnit* builder = nullptr) const;
@@ -90,7 +87,6 @@ public:
 	const std::vector<SSideInfo>& GetSideInfos() const { return sideInfos; }
 
 	CCircuitDef* GetDefaultDef(CCircuitDef* conDef) { return defaultDefs[conDef->GetId()]; }
-	CCircuitDef* GetPylonDef() const { return pylonDef; }
 
 	void AddAssistDef(CCircuitDef* cdef) { assistDefs.AddDef(cdef); cdef->SetIsAssist(true); }
 	void AddFactoryDef(CCircuitDef* cdef) { factoryDefs.AddDef(cdef); }
@@ -142,7 +138,6 @@ public:
 	IBuilderTask* UpdateFactoryTasks(const springai::AIFloat3& position, CCircuitUnit* unit = nullptr);
 	IBuilderTask* UpdateFactoryTasks();
 	IBuilderTask* UpdateStorageTasks();
-	IBuilderTask* UpdatePylonTasks();
 	IBuilderTask* CheckMobileAssistRequired(const springai::AIFloat3& position, CCircuitUnit* unit);
 	void StartFactoryJob();
 	CBFactoryTask* PickNextFactory(const springai::AIFloat3& position, bool isStart);
@@ -169,7 +164,6 @@ private:
 	springai::Resource* metalRes;
 	springai::Resource* energyRes;
 	springai::Economy* economy;
-	CEnergyGrid* energyGrid;
 
 	struct SClusterInfo {
 		CCircuitUnit* factory;
@@ -177,9 +171,6 @@ private:
 	};
 	std::vector<SClusterInfo> clusterInfos;
 	float clusterRange = 0.f;
-	float pylonRange = 0.f;
-	float pylonLinkInc = 0.f;
-	CCircuitDef* pylonDef;  // TODO: Move into CEnergyGrid?
 
 	std::unordered_map<CCircuitDef*, SEnergyCond> engyLimits;
 	std::vector<SSideInfo> sideInfos;

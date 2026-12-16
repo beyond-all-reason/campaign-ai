@@ -44,7 +44,6 @@ struct SBuildInfo {
 struct SBuildChain {
 	float energy;
 	bool isMexEngy;
-	bool isPylon;
 	bool isPorc;
 	bool isTerra;
 	std::vector<std::vector<SBuildInfo>> hub;

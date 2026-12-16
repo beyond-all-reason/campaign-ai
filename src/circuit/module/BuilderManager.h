@@ -25,7 +25,6 @@ namespace springai {
 
 namespace circuit {
 
-class IGridLink;
 class CQueryCostMap;
 class CBRepairTask;
 class CBReclaimTask;
@@ -43,7 +42,6 @@ namespace TaskB {
 		union {
 			CCircuitDef* reprDef;
 			CCircuitUnit* target;
-			IGridLink* link;
 		} ref;
 		union {
 			int pointId;
@@ -119,21 +117,6 @@ namespace TaskB {
 		ti.ref.reprDef = reprDef;
 		ti.f.shake = shake;
 		ti.b.isPlop = isPlop;
-		ti.isActive = isActive;
-		ti.timeout = timeout;
-		return ti;
-	}
-	static inline SBuildTask Pylon(IBuilderTask::Priority priority, CCircuitDef* buildDef,
-			const springai::AIFloat3& position, IGridLink* link, float cost,
-			bool isActive = true, int timeout = ASSIGN_TIMEOUT)
-	{
-		SBuildTask ti;
-		ti.type = IBuilderTask::BuildType::PYLON;
-		ti.priority = priority;
-		ti.buildDef = buildDef;
-		ti.position = position;
-		ti.cost = {cost, 0.f};
-		ti.ref.link = link;
 		ti.isActive = isActive;
 		ti.timeout = timeout;
 		return ti;

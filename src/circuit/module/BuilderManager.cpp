@@ -26,7 +26,6 @@
 #include "task/builder/FactoryTask.h"
 #include "task/builder/NanoTask.h"
 #include "task/builder/StoreTask.h"
-#include "task/builder/PylonTask.h"
 #include "task/builder/EnergyTask.h"
 #include "task/builder/GeoTask.h"
 #include "task/builder/DefenceTask.h"
@@ -354,7 +353,6 @@ void CBuilderManager::ReadConfig()
 
 			SBuildChain bc;
 			const Json::Value& buildQueue = catChain[defName];
-			bc.isPylon = buildQueue.get("pylon", false).asBool();
 			bc.isPorc = buildQueue.get("porc", false).asBool();
 			bc.isTerra = buildQueue.get("terra", false).asBool();
 
@@ -650,9 +648,6 @@ IBuilderTask* CBuilderManager::Enqueue(const TaskB::SBuildTask& ti)
 		case IBuilderTask::BuildType::STORE: {
 			const SResource cost = {ti.buildDef->GetCostM(), ti.buildDef->GetCostE()};
 			task = new CBStoreTask(this, ti.priority, ti.buildDef, ti.position, cost, ti.f.shake, ti.timeout);
-		} break;
-		case IBuilderTask::BuildType::PYLON: {
-			task = new CBPylonTask(this, ti.priority, ti.buildDef, ti.position, ti.ref.link, ti.cost, ti.timeout);
 		} break;
 		case IBuilderTask::BuildType::ENERGY: {
 			const SResource cost = {ti.buildDef->GetCostM(), ti.buildDef->GetCostE()};
@@ -1237,7 +1232,6 @@ IBuilderTask* CBuilderManager::MakeEnergizerTask(CCircuitUnit* unit, const CQuer
 		std::make_pair(IBuilderTask::BuildType::GEO, SQUARE(2000.f)),
 		std::make_pair(IBuilderTask::BuildType::GEOUP, SQUARE(2000.f)),
 		std::make_pair(IBuilderTask::BuildType::CONVERT, SQUARE(2000.f)),
-		std::make_pair(IBuilderTask::BuildType::PYLON, SQUARE(2000.f)),
 		std::make_pair(IBuilderTask::BuildType::RADAR, SQUARE(2000.f)),
 		std::make_pair(IBuilderTask::BuildType::SONAR, SQUARE(2000.f)),
 		std::make_pair(IBuilderTask::BuildType::BUNKER, SQUARE(2000.f)),
@@ -1921,9 +1915,6 @@ void CBuilderManager::Load(std::istream& is)
 				case IBuilderTask::BuildType::STORE: {
 					task = new CBStoreTask(this);
 				} break;
-				case IBuilderTask::BuildType::PYLON: {
-					task = new CBPylonTask(this);
-				} break;
 				case IBuilderTask::BuildType::ENERGY: {
 					task = new CBEnergyTask(this);
 				} break;
@@ -1995,16 +1986,6 @@ void CBuilderManager::Save(std::ostream& os) const
 	for (size_t i = 0; i < buildTasks.size(); ++i) {
 		const std::set<IBuilderTask*>& tasks = buildTasks[i];
 		uint32_t size = tasks.size();
-		if ((size > 0) && ((*tasks.begin())->GetBuildType() == IBuilderTask::BuildType::PYLON)) {
-			// FIXME: Get pylon's link
-			size = 0;
-			utils::binary_write(os, size);
-#ifdef DEBUG_SAVELOAD
-			circuit->LOG("%s | buildType=%i | size=%i", __PRETTY_FUNCTION__, i, size);
-#endif
-			continue;
-		}
-
 		utils::binary_write(os, size);
 #ifdef DEBUG_SAVELOAD
 		circuit->LOG("%s | buildType=%i | size=%i", __PRETTY_FUNCTION__, i, size);

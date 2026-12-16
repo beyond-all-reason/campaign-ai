@@ -323,8 +323,6 @@ public:
 	bool IsMex() const { return isMex; }
 	void SetIsWind(bool value) { isWind = value; }
 	bool IsWind() const { return isWind; }
-	void SetIsPylon(bool value) { isPylon = value; }
-	bool IsPylon() const { return isPylon; }
 	void SetIsAssist(bool value) { isAssist = value; }
 	bool IsAssist() const { return isAssist; }
 	void SetIsRadar(bool value) { isRadar = value; }
@@ -478,7 +476,6 @@ private:
 
 	bool isMex : 1;
 	bool isWind : 1;
-	bool isPylon : 1;
 	bool isAssist : 1;
 	bool isRadar : 1;
 	bool isSonar : 1;
