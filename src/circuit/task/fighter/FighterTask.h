@@ -83,6 +83,7 @@ protected:
 	float attackRange = -1.f;  // direct attack range; -1: default calculation
 	float retreat = -1.f;  // -1: default; 0: disabled; >0.f: unit's HP percent
 	float groupRange = -1.f;  // re-group stretch limit; -1: default calculated range
+	float baseDefRange = -1.f;  // defended range around base; -1: default CMilitaryManager's range
 	bool isScripted = false;
 	bool isMergeAllowed = true;
 	bool isRegroupAllowed = true;

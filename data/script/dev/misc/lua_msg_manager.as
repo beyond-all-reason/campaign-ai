@@ -90,6 +90,7 @@ class Manager {
 			{formatInt(ELuaMsg::SQUAD_PARAMS), LuaMsgFunc(this.SquadParams)},
 			{formatInt(ELuaMsg::SQUAD_PATH_PARAMS), LuaMsgFunc(this.SquadPathParams)},
 			{formatInt(ELuaMsg::SQUAD_ESCORT), LuaMsgFunc(this.SquadEscort)},
+			{formatInt(ELuaMsg::SQUAD_RETREAT), LuaMsgFunc(this.SquadRetreat)},
 
 			{formatInt(ELuaMsg::BUILD_REGION_ID), LuaMsgFunc(this.MakeBuildRegion)},
 			{formatInt(ELuaMsg::BUILD_REGION_CLEAR), LuaMsgFunc(this.BuildRegionClear)},
@@ -442,6 +443,10 @@ class Manager {
 		Squad::mgr.SetSquadEscort(params);
 	}
 
+	void SquadRetreat(const array<string>& in params) {
+		Squad::mgr.RetreatSquadId(parseInt(params[0]));
+	}
+
 	// Region
 	void MakeBuildRegion(const array<string>& in params) {
 		Region::mgr.AddBuildZone(params);
@@ -492,6 +497,10 @@ class Manager {
 
 	void SigSquadDisbanded(Id squadId, bool isRepeated) {
 		Signal(ESignal::SQUAD_DISBANDED, squadId, isRepeated ? 1 : 0);
+	}
+
+	void SigSquadRetreated(Id squadId) {
+		Signal(ESignal::SQUAD_RETREATED, squadId);
 	}
 
 	void SigRegionEnter(Id regionId, Id squadId) {

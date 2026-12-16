@@ -87,6 +87,7 @@
                     <button onclick="widget:SendTaskArty()">arty</button>
                     <button onclick="widget:SendTaskAA()">AA</button>
                     <button onclick="widget:SendTaskSupport()">support</button>
+                    <button onclick="widget:SendRetreat()">retreat</button>
                 </div>
                 <div class="grid commands">
                     <button onclick="widget:SetPathParamThreat()">set path param</button>

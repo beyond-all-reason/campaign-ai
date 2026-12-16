@@ -466,6 +466,14 @@ function widget:SendTaskSupport()
         SetSquadTask(dm_handle.selectedWave, aiMsg.Task.SUPPORT)
     end
 end
+function widget:SendRetreat()
+    if dm_handle.selectedWave then
+        local msg = aiMsg.MsgBuilder.new()
+            :cmdValue(aiMsg.Topic.SQUAD_RETREAT, dm_handle.selectedWave)
+            :toString()
+        Spring.SendSkirmishAIMessage(teamID1, msg)
+    end
+end
 
 function widget:SetPathParamThreat()
     if dm_handle.selectedWave then
