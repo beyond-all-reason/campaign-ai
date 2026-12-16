@@ -73,8 +73,8 @@ public:
 	CAllyUnit* GetFriendlyUnit(ICoreUnit::Id unitId) const;
 	const AllyUnits& GetFriendlyUnits() const { return friendlyUnits; }
 
-	const std::set<CEnemyUnit*>& GetDyingEnemies() const { return enemyManager->GetDyingEnemies(); }
-	void DyingEnemy(CEnemyUnit* enemy, int frame) { enemyManager->DyingEnemy(enemy, frame); }
+	const std::set<CEnemyUnit*>& GetDroppedEnemies() const { return enemyManager->GetDroppedEnemies(); }
+	void DropEnemy(CEnemyUnit* enemy, int frame) { enemyManager->DropEnemy(enemy, frame); }
 	bool EnemyInLOS(CEnemyUnit* data, CCircuitAI* ai);
 	std::pair<CEnemyUnit*, bool> RegisterEnemyUnit(ICoreUnit::Id unitId, bool isInLOS, CCircuitAI* ai);
 	CEnemyUnit* RegisterEnemyUnit(springai::Unit* e, CCircuitAI* ai);
@@ -87,7 +87,7 @@ public:
 	void EnemyLeaveLOS(CEnemyUnit* enemy, CCircuitAI* ai);
 	void EnemyEnterRadar(CEnemyUnit* enemy, CCircuitAI* ai);
 	void EnemyLeaveRadar(CEnemyUnit* enemy, CCircuitAI* ai);
-	void EnemyDestroyed(CEnemyUnit* enemy, CCircuitAI* ai);
+	void EnemyDropped(CEnemyUnit* enemy, CCircuitAI* ai);
 
 	void UpdateInLOS(CEnemyUnit* data, CCircuitDef::Id unitDefId);
 

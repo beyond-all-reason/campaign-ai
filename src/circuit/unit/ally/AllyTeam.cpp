@@ -268,13 +268,13 @@ void CAllyTeam::EnemyLeaveRadar(CEnemyUnit* enemy, CCircuitAI* ai)
 	mapManager->EnemyLeaveRadar(enemy);
 }
 
-void CAllyTeam::EnemyDestroyed(CEnemyUnit* enemy, CCircuitAI* ai)
+void CAllyTeam::EnemyDropped(CEnemyUnit* enemy, CCircuitAI* ai)
 {
 	if (circuit != ai) {
 		return;
 	}
 
-	if (mapManager->EnemyDestroyed(enemy)) {
+	if (mapManager->EnemyDropped(enemy)) {
 		enemyManager->DelEnemyCost(enemy);
 	}
 

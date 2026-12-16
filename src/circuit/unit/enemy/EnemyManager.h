@@ -51,7 +51,7 @@ public:
 
 	CEnemyUnit* GetEnemyUnit(ICoreUnit::Id unitId) const;
 
-	const std::set<CEnemyUnit*>& GetDyingEnemies() const { return enemyDying; }
+	const std::set<CEnemyUnit*>& GetDroppedEnemies() const { return droppedEnemies; }
 
 	const std::vector<SEnemyData>& GetHostileDatas() const { return hostileDatas; }
 	const std::vector<SEnemyData>& GetPeaceDatas() const { return peaceDatas; }
@@ -71,9 +71,9 @@ public:
 	void UnregisterEnemyFake(CEnemyFake* data);
 
 	void UnregisterEnemyUnit(CEnemyUnit* data);
-	void DyingEnemy(CEnemyUnit* enemy, int frame);
+	void DropEnemy(CEnemyUnit* enemy, int frame);
 private:
-	void DyingEnemy(CEnemyUnit* enemy);
+	void DropEnemy(CEnemyUnit* enemy);
 	void DeleteEnemyUnit(CEnemyUnit* data);
 
 public:
@@ -129,8 +129,8 @@ private:
 	std::vector<CEnemyUnit*> enemyUpdates;
 	unsigned int enemyIterator;
 
-	int dyingFrame;
-	std::set<CEnemyUnit*> enemyDying;
+	int dropFrame;
+	std::set<CEnemyUnit*> droppedEnemies;
 
 	std::vector<SEnemyData> hostileDatas;  // immutable during threaded processing
 	std::vector<SEnemyData> peaceDatas;  // immutable during threaded processing
