@@ -1643,7 +1643,8 @@ void CMilitaryManager::SetDefenceTasksEnabled(bool isEnabled)
 	if (isEnabled) {
 		constexpr int INTERVAL = 4;
 		const int shift = circuit->GetSkirmishAIId() % INTERVAL;
-		EnableJob(updateDefenceTasksJob, [this]() { UpdateDefenceTasks(); }, FRAMES_PER_SEC * 5, shift + 2);
+		EnableJob(updateDefenceTasksJob, [this]() { UpdateScoutTasks(); UpdateDefenceTasks(); },
+				FRAMES_PER_SEC * 5, shift + 2);
 	} else {
 		DisableJob(updateDefenceTasksJob);
 	}
@@ -1736,22 +1737,38 @@ bool CMilitaryManager::CanEnqueueTask(IFighterTask::FightType type) const
 	return count < maxScouts;
 }
 
-bool CMilitaryManager::CanEnqueueTask(IFighterTask::FightType type, const CCircuitDef* cdef) const
+CCircuitUnit* CMilitaryManager::FindScout() const
 {
-	if (!CanEnqueueTask(type)) {
-		return false;
-	}
-	if ((type != IFighterTask::FightType::SCOUT)
-		|| (cdef->GetRoleLevel(ROLE_TYPE(SCOUT)) == CCircuitDef::RoleLevel::PRIMARY))
-	{
-		return true;
-	}
 	for (const IFighterTask* task : GetTasks(IFighterTask::FightType::DEFEND)) {
-		if (static_cast<const CDefendTask*>(task)->GetPromote() == type) {
-			return false;  // promoting a defend task has priority
+		if ((static_cast<const CDefendTask*>(task)->GetPromote() == IFighterTask::FightType::SCOUT)
+			&& (task->GetLeader() != nullptr))
+		{
+			return task->GetLeader();
 		}
 	}
-	return true;
+	for (CCircuitUnit* unit : army) {
+		if ((unit->GetTask()->GetType() != IUnitTask::Type::FIGHTER)
+			|| (unit->GetCircuitDef()->GetRoleLevel(ROLE_TYPE(SCOUT)) != CCircuitDef::RoleLevel::SECONDARY))
+		{
+			continue;
+		}
+		const IFighterTask* task = static_cast<const IFighterTask*>(unit->GetTask());
+		if (!task->IsScripted() && (task->GetFightType() != IFighterTask::FightType::SCOUT)) {
+			return unit;
+		}
+	}
+	return nullptr;
+}
+
+void CMilitaryManager::UpdateScoutTasks()
+{
+	while (CanEnqueueTask(IFighterTask::FightType::SCOUT)) {
+		CCircuitUnit* unit = FindScout();
+		if (unit == nullptr) {
+			return;
+		}
+		AssignTask(unit, Enqueue(TaskF::Common(IFighterTask::FightType::SCOUT)));
+	}
 }
 
 void CMilitaryManager::AddTriggerZone(CGridRegion::Id zoneId, geom::CPolygon* poly)
@@ -1830,15 +1847,14 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 	CEnemyManager* enemyMgr = circuit->GetEnemyManager();
 	IFighterTask* task = nullptr;
 	CCircuitDef* cdef = unit->GetCircuitDef();
-	const bool isScout = cdef->IsRoleScout() && CanEnqueueTask(IFighterTask::FightType::SCOUT, cdef);
-	if (!isScout && cdef->IsRoleSupport()) {
+	if (cdef->IsRoleSupport()) {
 		if (/*cdef->IsAttacker() && */GetTasks(IFighterTask::FightType::ATTACK).empty() && GetTasks(IFighterTask::FightType::DEFEND).empty()) {
 			task = Enqueue(TaskF::Defend(IFighterTask::FightType::SUPPORT, minAttackers, IFighterTask::FightType::ATTACK));
 		} else {
 			task = Enqueue(TaskF::Common(IFighterTask::FightType::SUPPORT));
 		}
 	} else {
-		auto it = types.find(isScout ? ROLE_TYPE(SCOUT) : circuit->GetBindedRole(cdef->GetMainRole()));
+		auto it = types.find(circuit->GetBindedRole(cdef->GetMainRole()));
 		if (it != types.end()) {
 			IFighterTask::FightType type = it->second;
 			switch (type) {

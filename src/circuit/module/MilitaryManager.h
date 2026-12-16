@@ -187,12 +187,13 @@ public:
 	void SetRaidEnabled(bool isEnabled);
 	void SetAttackEnabled(bool isEnabled);
 	bool CanEnqueueTask(IFighterTask::FightType type) const;
-	bool CanEnqueueTask(IFighterTask::FightType type, const CCircuitDef* cdef) const;
 	bool IsFightTypeEnabled(IFighterTask::FightType type) const { return !disabledFightTypes.contains(type); }
 	void AddTriggerZone(CGridRegion::Id zoneId, geom::CPolygon* poly);
 	void DelTriggerZone(CGridRegion::Id zoneId);
 private:
 	void SetFightTypesEnabled(const std::set<IFighterTask::FightType>& types, bool isEnabled);
+	CCircuitUnit* FindScout() const;
+	void UpdateScoutTasks();
 	void UpdateTriggersStep();
 
 	virtual IUnitTask* DefaultMakeTask(CCircuitUnit* unit) override;
