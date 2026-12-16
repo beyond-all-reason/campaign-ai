@@ -517,6 +517,8 @@ class Manager {
 			PlaceOrder(squad, cdef, am);
 		}
 		requests.insertLast(req);
+		if (squad.task !is null)  // PlaceOrder could add existing unit and a task
+			CheckSquadFinished(squad, squad.task.GetUnitCount());
 	}
 
 	private void RepeatRequest(Squad@ squad) {
