@@ -113,7 +113,7 @@ void CDefendTask::Update()
 	if (!isScripted && (updCount % 32 == 1)) {
 		CMilitaryManager* militaryMgr = static_cast<CMilitaryManager*>(manager);
 		if (promote == FightType::SCOUT) {
-			if (militaryMgr->CanEnqueueScout()) {
+			if (militaryMgr->CanEnqueueTask(promote)) {
 				manager->AssignTask(leader, militaryMgr->Enqueue(TaskF::Common(promote)));
 				return;
 			}

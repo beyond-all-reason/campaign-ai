@@ -1719,18 +1719,39 @@ void CMilitaryManager::SetFightTypesEnabled(const std::set<IFighterTask::FightTy
 	}
 }
 
-bool CMilitaryManager::CanEnqueueScout() const
+bool CMilitaryManager::CanEnqueueTask(IFighterTask::FightType type) const
 {
-	if (!IsFightTypeEnabled(IFighterTask::FightType::SCOUT)) {
+	if (!IsFightTypeEnabled(type)) {
 		return false;
 	}
-	unsigned int scoutCount = 0;
-	for (const IFighterTask* task : GetTasks(IFighterTask::FightType::SCOUT)) {
+	if (type != IFighterTask::FightType::SCOUT) {
+		return true;  // only scouting has a limit right now
+	}
+	unsigned int count = 0;
+	for (const IFighterTask* task : GetTasks(type)) {
 		if (!task->IsScripted()) {
-			++scoutCount;  // ignores scouting tasks from the mission script
+			++count;  // ignores tasks from the mission script
 		}
 	}
-	return scoutCount < maxScouts;
+	return count < maxScouts;
+}
+
+bool CMilitaryManager::CanEnqueueTask(IFighterTask::FightType type, const CCircuitDef* cdef) const
+{
+	if (!CanEnqueueTask(type)) {
+		return false;
+	}
+	if ((type != IFighterTask::FightType::SCOUT)
+		|| (cdef->GetRoleLevel(ROLE_TYPE(SCOUT)) == CCircuitDef::RoleLevel::PRIMARY))
+	{
+		return true;
+	}
+	for (const IFighterTask* task : GetTasks(IFighterTask::FightType::DEFEND)) {
+		if (static_cast<const CDefendTask*>(task)->GetPromote() == type) {
+			return false;  // promoting a defend task has priority
+		}
+	}
+	return true;
 }
 
 void CMilitaryManager::AddTriggerZone(CGridRegion::Id zoneId, geom::CPolygon* poly)
@@ -1809,24 +1830,18 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 	CEnemyManager* enemyMgr = circuit->GetEnemyManager();
 	IFighterTask* task = nullptr;
 	CCircuitDef* cdef = unit->GetCircuitDef();
-	auto enqueueFightOrDefend = [this](IFighterTask::FightType type) {
-		const bool isFight = (type == IFighterTask::FightType::SCOUT) ? CanEnqueueScout() : IsFightTypeEnabled(type);
-		return Enqueue(isFight
-				? TaskF::Common(type)
-				: TaskF::Defend(type, std::numeric_limits<float>::max()));
-	};
-	if (cdef->IsRoleScout() && CanEnqueueScout()) {
-		task = Enqueue(TaskF::Common(IFighterTask::FightType::SCOUT));
-	} else if (cdef->IsRoleSupport()) {
+	const bool isScout = cdef->IsRoleScout() && CanEnqueueTask(IFighterTask::FightType::SCOUT, cdef);
+	if (!isScout && cdef->IsRoleSupport()) {
 		if (/*cdef->IsAttacker() && */GetTasks(IFighterTask::FightType::ATTACK).empty() && GetTasks(IFighterTask::FightType::DEFEND).empty()) {
 			task = Enqueue(TaskF::Defend(IFighterTask::FightType::SUPPORT, minAttackers, IFighterTask::FightType::ATTACK));
 		} else {
 			task = Enqueue(TaskF::Common(IFighterTask::FightType::SUPPORT));
 		}
 	} else {
-		auto it = types.find(circuit->GetBindedRole(cdef->GetMainRole()));
+		auto it = types.find(isScout ? ROLE_TYPE(SCOUT) : circuit->GetBindedRole(cdef->GetMainRole()));
 		if (it != types.end()) {
-			switch (it->second) {
+			IFighterTask::FightType type = it->second;
+			switch (type) {
 				case IFighterTask::FightType::RAID: {
 					const std::set<IFighterTask*>& guards = GetTasks(IFighterTask::FightType::GUARD);
 					for (IFighterTask* t : guards) {
@@ -1848,7 +1863,7 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 				} break;
 				case IFighterTask::FightType::AH: {
 					if (!cdef->IsRoleMine() && (enemyMgr->GetEnemyCost(ROLE_TYPE(HEAVY)) < 1.f)) {
-						task = enqueueFightOrDefend(IFighterTask::FightType::ATTACK);
+						type = IFighterTask::FightType::ATTACK;
 					}
 				} break;
 				case IFighterTask::FightType::DEFEND: {
@@ -1865,12 +1880,16 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 					}
 				} break;
 				case IFighterTask::FightType::SUPER: {
-					task = enqueueFightOrDefend(cdef->IsMobile() ? IFighterTask::FightType::ATTACK : it->second);
+					if (cdef->IsMobile()) {
+						type = IFighterTask::FightType::ATTACK;
+					}
 				} break;
 				default: break;
 			}
 			if (task == nullptr) {
-				task = enqueueFightOrDefend(it->second);
+				task = Enqueue(CanEnqueueTask(type)
+						? TaskF::Common(type)
+						: TaskF::Defend(type, std::numeric_limits<float>::max()));
 			}
 		} else {
 //			const bool isDefend = GetTasks(IFighterTask::FightType::ATTACK).empty() || enemyMgr->IsEnemyNear(unit->GetPos(circuit->GetLastFrame()));

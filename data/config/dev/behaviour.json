@@ -1,7 +1,7 @@
 // Mono-space font required
 {
 "quota": {
-	"scout": 1,  // max scouts out of units with attribute "scout"
+	"scout": 1,  // max scouts outside mission squads; units with attribute "scout" go when no scout-role unit can
 	"raid": [9.0, 420.0],  // [<min>, <avg>] power of raider squad
 	"attack": 30.0,  // min power of attack group
 	"thr_mod": {

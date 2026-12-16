@@ -186,7 +186,8 @@ public:
 	void SetScoutEnabled(bool isEnabled);
 	void SetRaidEnabled(bool isEnabled);
 	void SetAttackEnabled(bool isEnabled);
-	bool CanEnqueueScout() const;
+	bool CanEnqueueTask(IFighterTask::FightType type) const;
+	bool CanEnqueueTask(IFighterTask::FightType type, const CCircuitDef* cdef) const;
 	bool IsFightTypeEnabled(IFighterTask::FightType type) const { return !disabledFightTypes.contains(type); }
 	void AddTriggerZone(CGridRegion::Id zoneId, geom::CPolygon* poly);
 	void DelTriggerZone(CGridRegion::Id zoneId);
@@ -217,7 +218,7 @@ private:
 	EHandlers destroyedHandler;
 
 	std::vector<std::set<IFighterTask*>> fightTasks;
-	std::set<IFighterTask::FightType> disabledFightTypes;  // Script API; scripted tasks ignore it
+	std::set<IFighterTask::FightType> disabledFightTypes;  // Script API; does not apply to scripted tasks
 
 	CDefenceData* defence;
 	unsigned int defenceIdx;
