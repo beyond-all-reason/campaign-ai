@@ -51,6 +51,12 @@ void CRouteAction::Update(CCircuitAI* circuit)
 	const AIFloat3& pos = unit->GetPos(lastFrame);
 	if (geom::is_in_sqrange(pos, pPath->posPath[pathIterator], minSqDist)) {
 		if (pathIterator < (int)pPath->posPath.size() - 1) {
+			// reached a control point — signal arrival; advance the path
+			// only after the whole group has signalled
+			NotifyGroupArrived();
+			if (!IsGroupGathered()) {
+				return;  // hold at the control point until all members signal
+			}
 			++pathIterator;
 		} else {
 			StateFinish();

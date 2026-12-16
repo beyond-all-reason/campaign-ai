@@ -24,6 +24,7 @@ ITravelAction::ITravelAction(CCircuitUnit* owner, Type type, int squareSize, flo
 		, pathIterator(0)
 		, lastSector(-1)
 		, lastFrame(-1)
+		, groupSync(nullptr)
 {
 	CCircuitUnit* unit = static_cast<CCircuitUnit*>(ownerList);
 	CCircuitDef* cdef = unit->GetCircuitDef();
@@ -68,6 +69,41 @@ void ITravelAction::SetPath(const std::shared_ptr<CPathInfo>& pPath, float speed
 //	lastSector = -1;
 	lastFrame = -1;
 	StateActivate();
+}
+
+int ITravelAction::GroupSync::GetLiveCount() const
+{
+	int count = 0;
+	for (CCircuitUnit* unit : group) {
+		if (!unit->IsDead()) {
+			++count;
+		}
+	}
+	return count;
+}
+
+void ITravelAction::NotifyGroupArrived()
+{
+	if (groupSync == nullptr) {
+		return;  // no group — proceed alone
+	}
+	// signal arrival once per control point ("round")
+	if (signaledRound < groupSync->round) {
+		++groupSync->arrived;
+		signaledRound = groupSync->round;
+	}
+	// NOTE: release check runs every call, not only on signal — a member may
+	// die or leave the task after this unit signalled, shrinking the group
+	if (groupSync->arrived >= groupSync->GetLiveCount()) {
+		// the whole living group has arrived — release everyone, next round
+		groupSync->arrived = 0;
+		++groupSync->round;
+	}
+}
+
+bool ITravelAction::IsGroupGathered() const
+{
+	return (groupSync == nullptr) || (signaledRound < groupSync->round);
 }
 
 int ITravelAction::CalcSpeedStep(CCircuitAI* circuit, float& stepSpeed)

@@ -80,6 +80,10 @@ void CDefendTask::AssignTo(CCircuitUnit* unit)
 void CDefendTask::RemoveAssignee(CCircuitUnit* unit)
 {
 	ISquadTask::RemoveAssignee(unit);
+	// keep the route group in sync: a leaving member must not block the others.
+	// NOTE: "arrived" is kept as-is; a stale signal only releases earlier,
+	// and the remaining members re-check on their next update at the point
+	routeSync.group.erase(unit);
 	if (leader == nullptr) {
 		manager->AbortTask(this);
 	}
@@ -126,6 +130,9 @@ void CDefendTask::Update()
 	/*
 	 * Merge tasks if possible
 	 */
+	if (isRouteScripted) {
+		return;  // scripted route: merged units would never signal arrival
+	}
 	ISquadTask* task = GetMergeTask();
 	if (task != nullptr) {
 		task->Merge(this);
@@ -235,11 +242,17 @@ void CDefendTask::SetRoute(const std::vector<AIFloat3>&& waypoints, bool isLoop)
 	for (const AIFloat3& pos : waypoints) {
 		pPath->PushPos(pos, pathfinder);
 	}
+	// NOTE: units at a control point signal arrival; the whole group
+	// proceeds only after every member has signalled (routeSync)
+	routeSync.group.insert(units.begin(), units.end());
+	routeSync.arrived = 0;
+	routeSync.round = 0;
 	if (isLoop) {
 		for (CCircuitUnit* unit : units) {
 			unit->ClearAct();  // FIXME: removes DGun action
 			CPatrolAction* patrolAct = new CPatrolAction(unit, SQUARE_SIZE * 32);
 			patrolAct->SetPoints(waypoints);
+			patrolAct->SetGroupSync(&routeSync);
 			unit->PushTravelAct(patrolAct);
 		}
 	} else {
@@ -247,6 +260,7 @@ void CDefendTask::SetRoute(const std::vector<AIFloat3>&& waypoints, bool isLoop)
 			unit->ClearAct();  // FIXME: removes DGun action
 			CRouteAction* routeAct = new CRouteAction(unit, SQUARE_SIZE * 32);
 			routeAct->SetPath(pPath, lowestSpeed);
+			routeAct->SetGroupSync(&routeSync);
 			routeAct->InitPathIterator();
 			unit->PushTravelAct(routeAct);
 		}

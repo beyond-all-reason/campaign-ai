@@ -10,8 +10,10 @@
 
 #include "unit/action/UnitAction.h"
 #include "terrain/path/PathInfo.h"
+#include "AIFloat3.h"
 
 #include <memory>
+#include <set>
 
 namespace circuit {
 
@@ -32,6 +34,22 @@ public:
 	// Force move-orders
 	void InvalidateLastSector() { lastSector = -1; }
 
+	// Group synchronization: an arrived unit signals arrival (NotifyGroupArrived)
+	// instead of checking members itself. Signals are counted in a shared
+	// GroupSync owned by the task. When the whole group has signalled the
+	// current control point, "round" advances and every member is released.
+	struct GroupSync {
+		std::set<CCircuitUnit*> group;  // task assignees; owner included
+		int arrived = 0;  // units that signalled at the current round
+		int round = 0;  // current control point; advances when the group is complete
+
+		int GetLiveCount() const;  // living members (dead ones never signal)
+	};
+
+	void SetGroupSync(GroupSync* sync) { groupSync = sync; }
+	void NotifyGroupArrived();  // signal: this unit reached the control point
+	bool IsGroupGathered() const;  // true when the whole group has signalled
+
 protected:
 	int CalcSpeedStep(CCircuitAI* circuit, float& stepSpeed);
 
@@ -42,6 +60,9 @@ protected:
 	int minSqDist;
 	int lastSector;  // last issued sector index
 	int lastFrame;
+
+	GroupSync* groupSync;  // shared by all actions of the same route group; task-owned
+	int signaledRound = -1;  // control-point round this owner last signalled at
 
 #ifdef DEBUG_VIS
 public:

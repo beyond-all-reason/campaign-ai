@@ -68,8 +68,13 @@ void CPatrolAction::Update(CCircuitAI* circuit)
 	const AIFloat3& startPos = unit->GetPos(lastFrame);
 	const AIFloat3& targetPos = points[pointIndex];
 
-	// reached the current patrol point — switch to the next one (wrap around)
+	// reached the current patrol point — signal arrival; switch to the next
+	// point (wrap around) only after the whole group has signalled
 	if (geom::is_in_sqrange(startPos, targetPos, SQUARE(patrolRadius))) {
+		NotifyGroupArrived();
+		if (!IsGroupGathered()) {
+			return;  // hold at the control point until all members signal
+		}
 		pointIndex = (pointIndex + 1) % (int)points.size();
 		StateActivate();
 	}
