@@ -143,6 +143,9 @@ local military = {
 	SCOUTS_COUNT = 1,
 	ATTACK_POWER = 2,
 	RAID_POWER = 3,
+	CAN_SCOUT = 4,
+	CAN_RAID = 5,
+	CAN_ATTACK = 6,
 }
 
 local squad = { -- Squad params

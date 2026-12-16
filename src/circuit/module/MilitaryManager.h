@@ -183,9 +183,14 @@ public:
 	void SetWatchdogEnabled(bool isEnabled);
 	void SetDefenceTasksEnabled(bool isEnabled);
 	void SetTriggersStepEnabled(bool isEnabled);
+	void SetScoutEnabled(bool isEnabled);
+	void SetRaidEnabled(bool isEnabled);
+	void SetAttackEnabled(bool isEnabled);
+	bool IsFightTypeEnabled(IFighterTask::FightType type) const { return !disabledFightTypes.contains(type); }
 	void AddTriggerZone(CGridRegion::Id zoneId, geom::CPolygon* poly);
 	void DelTriggerZone(CGridRegion::Id zoneId);
 private:
+	void SetFightTypesEnabled(const std::set<IFighterTask::FightType>& types, bool isEnabled);
 	void UpdateTriggersStep();
 
 	virtual IUnitTask* DefaultMakeTask(CCircuitUnit* unit) override;
@@ -211,6 +216,7 @@ private:
 	EHandlers destroyedHandler;
 
 	std::vector<std::set<IFighterTask*>> fightTasks;
+	std::set<IFighterTask::FightType> disabledFightTypes;  // Script API; scripted tasks ignore it
 
 	CDefenceData* defence;
 	unsigned int defenceIdx;

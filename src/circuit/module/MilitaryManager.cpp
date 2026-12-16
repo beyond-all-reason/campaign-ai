@@ -1660,6 +1660,65 @@ void CMilitaryManager::SetTriggersStepEnabled(bool isEnabled)
 	}
 }
 
+void CMilitaryManager::SetScoutEnabled(bool isEnabled)
+{
+	SetFightTypesEnabled({IFighterTask::FightType::SCOUT}, isEnabled);
+}
+
+void CMilitaryManager::SetRaidEnabled(bool isEnabled)
+{
+	SetFightTypesEnabled({IFighterTask::FightType::RAID}, isEnabled);
+}
+
+void CMilitaryManager::SetAttackEnabled(bool isEnabled)
+{
+	SetFightTypesEnabled({
+		IFighterTask::FightType::ATTACK,
+		IFighterTask::FightType::BOMB,
+		IFighterTask::FightType::ARTY,
+		IFighterTask::FightType::AA,
+		IFighterTask::FightType::AH,
+	}, isEnabled);
+}
+
+void CMilitaryManager::SetFightTypesEnabled(const std::set<IFighterTask::FightType>& types, bool isEnabled)
+{
+	// Units get no orders in the PASSIVE state, and the next state sets all types again
+	const bool isPaused = isUpdateStarted && (updateJob == nullptr);
+	if (isPaused || (IsFightTypeEnabled(*types.begin()) == isEnabled)) {
+		return;
+	}
+
+	std::vector<CCircuitUnit*> affectedUnits;
+	auto addUnits = [&affectedUnits](const IFighterTask* task) {
+		if (!task->IsScripted()) {
+			affectedUnits.insert(affectedUnits.end(), task->GetAssignees().begin(), task->GetAssignees().end());
+		}
+	};
+	if (isEnabled) {
+		for (IFighterTask::FightType type : types) {
+			disabledFightTypes.erase(type);
+		}
+		for (const IFighterTask* task : GetTasks(IFighterTask::FightType::DEFEND)) {
+			if (types.contains(static_cast<const CDefendTask*>(task)->GetPromote())) {
+				addUnits(task);
+			}
+		}
+	} else {
+		for (IFighterTask::FightType type : types) {
+			disabledFightTypes.insert(type);
+			for (const IFighterTask* task : GetTasks(type)) {
+				addUnits(task);
+			}
+		}
+	}
+
+	// NOTE: A squad request in the same frame does not find idle units
+	for (CCircuitUnit* unit : affectedUnits) {
+		AssignTask(unit, DefaultMakeTask(unit));
+	}
+}
+
 void CMilitaryManager::AddTriggerZone(CGridRegion::Id zoneId, geom::CPolygon* poly)
 {
 	auto [it, success] = triggerZones.emplace(zoneId, STriggerZone{CGridRegion(zoneId, poly, GRID_TRIGGER_STEP)});
@@ -1736,7 +1795,14 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 	CEnemyManager* enemyMgr = circuit->GetEnemyManager();
 	IFighterTask* task = nullptr;
 	CCircuitDef* cdef = unit->GetCircuitDef();
-	if (cdef->IsRoleScout() && (GetTasks(IFighterTask::FightType::SCOUT).size() < maxScouts)) {
+	auto enqueueFightOrDefend = [this](IFighterTask::FightType type) {
+		return Enqueue(IsFightTypeEnabled(type)
+				? TaskF::Common(type)
+				: TaskF::Defend(type, std::numeric_limits<float>::max()));
+	};
+	if (cdef->IsRoleScout() && IsFightTypeEnabled(IFighterTask::FightType::SCOUT)
+		&& (GetTasks(IFighterTask::FightType::SCOUT).size() < maxScouts))
+	{
 		task = Enqueue(TaskF::Common(IFighterTask::FightType::SCOUT));
 	} else if (cdef->IsRoleSupport()) {
 		if (/*cdef->IsAttacker() && */GetTasks(IFighterTask::FightType::ATTACK).empty() && GetTasks(IFighterTask::FightType::DEFEND).empty()) {
@@ -1760,13 +1826,16 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 //						if (GetTasks(IFighterTask::FightType::RAID).empty()
 //							|| enemyMgr->IsEnemyNear(unit->GetPos(circuit->GetLastFrame())))
 //						{
-							task = Enqueue(TaskF::Defend(IFighterTask::FightType::RAID, raid.min));
+							const float power = IsFightTypeEnabled(IFighterTask::FightType::RAID)
+									? raid.min
+									: std::numeric_limits<float>::max();
+							task = Enqueue(TaskF::Defend(IFighterTask::FightType::RAID, power));
 //						}
 					}
 				} break;
 				case IFighterTask::FightType::AH: {
 					if (!cdef->IsRoleMine() && (enemyMgr->GetEnemyCost(ROLE_TYPE(HEAVY)) < 1.f)) {
-						task = Enqueue(TaskF::Common(IFighterTask::FightType::ATTACK));
+						task = enqueueFightOrDefend(IFighterTask::FightType::ATTACK);
 					}
 				} break;
 				case IFighterTask::FightType::DEFEND: {
@@ -1783,12 +1852,12 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 					}
 				} break;
 				case IFighterTask::FightType::SUPER: {
-					task = Enqueue(TaskF::Common(cdef->IsMobile() ? IFighterTask::FightType::ATTACK : it->second));
+					task = enqueueFightOrDefend(cdef->IsMobile() ? IFighterTask::FightType::ATTACK : it->second);
 				} break;
 				default: break;
 			}
 			if (task == nullptr) {
-				task = Enqueue(TaskF::Common(it->second));
+				task = enqueueFightOrDefend(it->second);
 			}
 		} else {
 //			const bool isDefend = GetTasks(IFighterTask::FightType::ATTACK).empty() || enemyMgr->IsEnemyNear(unit->GetPos(circuit->GetLastFrame()));

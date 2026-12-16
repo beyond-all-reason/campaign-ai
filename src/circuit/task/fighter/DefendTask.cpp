@@ -112,7 +112,8 @@ void CDefendTask::Update()
 	 */
 	if (!isScripted && (updCount % 32 == 1)) {
 		CMilitaryManager* militaryMgr = static_cast<CMilitaryManager*>(manager);
-		if ((attackPower >= maxPower) || !militaryMgr->GetTasks(check).empty())
+		if (militaryMgr->IsFightTypeEnabled(promote)
+			&& ((attackPower >= maxPower) || !militaryMgr->GetTasks(check).empty()))
 		{
 			IFighterTask* task = militaryMgr->Enqueue(TaskF::Common(promote));
 			manager->ReplaceTask(this, task);

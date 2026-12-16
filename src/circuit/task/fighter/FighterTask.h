@@ -40,6 +40,7 @@ public:
 	virtual void OnUnitDestroyed(CCircuitUnit* unit, CEnemyInfo* attacker) override;
 
 	FightType GetFightType() const { return fightType; }
+	bool IsScripted() const { return isScripted; }
 	const springai::AIFloat3& GetPosition() const { return position; }
 
 	// Script API
