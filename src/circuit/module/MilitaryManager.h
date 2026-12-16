@@ -186,6 +186,7 @@ public:
 	void SetScoutEnabled(bool isEnabled);
 	void SetRaidEnabled(bool isEnabled);
 	void SetAttackEnabled(bool isEnabled);
+	bool CanEnqueueScout() const;
 	bool IsFightTypeEnabled(IFighterTask::FightType type) const { return !disabledFightTypes.contains(type); }
 	void AddTriggerZone(CGridRegion::Id zoneId, geom::CPolygon* poly);
 	void DelTriggerZone(CGridRegion::Id zoneId);

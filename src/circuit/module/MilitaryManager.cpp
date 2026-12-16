@@ -1719,6 +1719,20 @@ void CMilitaryManager::SetFightTypesEnabled(const std::set<IFighterTask::FightTy
 	}
 }
 
+bool CMilitaryManager::CanEnqueueScout() const
+{
+	if (!IsFightTypeEnabled(IFighterTask::FightType::SCOUT)) {
+		return false;
+	}
+	unsigned int scoutCount = 0;
+	for (const IFighterTask* task : GetTasks(IFighterTask::FightType::SCOUT)) {
+		if (!task->IsScripted()) {
+			++scoutCount;  // ignores scouting tasks from the mission script
+		}
+	}
+	return scoutCount < maxScouts;
+}
+
 void CMilitaryManager::AddTriggerZone(CGridRegion::Id zoneId, geom::CPolygon* poly)
 {
 	auto [it, success] = triggerZones.emplace(zoneId, STriggerZone{CGridRegion(zoneId, poly, GRID_TRIGGER_STEP)});
@@ -1796,13 +1810,12 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 	IFighterTask* task = nullptr;
 	CCircuitDef* cdef = unit->GetCircuitDef();
 	auto enqueueFightOrDefend = [this](IFighterTask::FightType type) {
-		return Enqueue(IsFightTypeEnabled(type)
+		const bool isFight = (type == IFighterTask::FightType::SCOUT) ? CanEnqueueScout() : IsFightTypeEnabled(type);
+		return Enqueue(isFight
 				? TaskF::Common(type)
 				: TaskF::Defend(type, std::numeric_limits<float>::max()));
 	};
-	if (cdef->IsRoleScout() && IsFightTypeEnabled(IFighterTask::FightType::SCOUT)
-		&& (GetTasks(IFighterTask::FightType::SCOUT).size() < maxScouts))
-	{
+	if (cdef->IsRoleScout() && CanEnqueueScout()) {
 		task = Enqueue(TaskF::Common(IFighterTask::FightType::SCOUT));
 	} else if (cdef->IsRoleSupport()) {
 		if (/*cdef->IsAttacker() && */GetTasks(IFighterTask::FightType::ATTACK).empty() && GetTasks(IFighterTask::FightType::DEFEND).empty()) {
