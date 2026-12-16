@@ -41,3 +41,19 @@ jobs:
       # The install target builds only this AI and the engine code it links.
       - name: Build
         run: engine/docker-build-v2/build.sh --compile ${{ matrix.os }} --target AI/Skirmish/CampaignAI/install
+
+  scripts:
+    name: Compile the scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build the checker
+        run: |
+          cmake -S util/script_check -B "$RUNNER_TEMP/script_check"
+          cmake --build "$RUNNER_TEMP/script_check" --parallel
+
+      - name: Compile the scripts
+        run: '"$RUNNER_TEMP/script_check/script_check" data/script/*/init.as data/script/*/main.as'
