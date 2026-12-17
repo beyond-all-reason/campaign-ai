@@ -506,11 +506,8 @@ class Manager {
 		// params contains "<x1>","<z1>","<x2>","<z2>","<x3>","<z3>"
 		const array<AIFloat3>@ verts = Region::mgr.ParseVerts(params);
 		CPolygon@ zone = CPolygon(verts);
-		const array<CCircuitUnit@>@ buildings = ai.GetUnits(false);
-		if (buildings.isEmpty())
-			return;
-
-		foreach (CCircuitUnit@ unit : buildings) {
+		for (auto it = Main::structures.begin(); it++;) {
+			CCircuitUnit@ unit = it.current_value();
 			if (!zone.ContainsPoint(unit.GetPos(ai.frame)))
 				continue;
 
