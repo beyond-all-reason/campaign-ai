@@ -431,6 +431,7 @@ class Manager {
 		array<CCircuitUnit@>@ structures = ai.GetUnits(false);
 		for (uint i = 0; i < structures.length(); ++i) {
 			if (structures[i].circuitDef.CanBuild(cdef.id)
+				&& structures[i].task.GetType() != Task::Type::EXTERNAL  // does not act on a new build order
 				&& structures[i].GetPos(ai.frame).IsInRange(req.pos, req.gatherRange))
 			{
 				return true;
