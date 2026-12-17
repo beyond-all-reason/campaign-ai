@@ -481,7 +481,7 @@ class Manager {
 			CCircuitUnit@ unit = ai.GetTeamUnit(slots[i].unitId);
 			if (unit is null)
 				slots[i].state = ESlotState::NOT_RECRUITED;
-			else if (unit.task.GetType() == Task::Type::PLAYER)  // the mission controls it, and would take the next one too
+			else if (unit.task.GetType() == Task::Type::EXTERNAL)  // the AI does not control the unit
 				slots[i].state = ESlotState::REMOVED;
 		}
 		PlaceOrders(squad, isFactoryRequired);

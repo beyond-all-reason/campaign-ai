@@ -494,8 +494,8 @@ int CBuilderManager::UnitCreated(CCircuitUnit* unit, CCircuitUnit* builder)
 	if (task == nullptr) {
 		return 0; //signaling: OK
 	} else if (task->GetType() != IUnitTask::Type::BUILDER) {
-		if ((task->GetType() == IUnitTask::Type::PLAYER) && !unit->GetCircuitDef()->IsMobile()) {
-			// payer resurrected building
+		if ((task->GetType() == IUnitTask::Type::EXTERNAL) && !unit->GetCircuitDef()->IsMobile()) {
+			// player/mission resurrected building
 			const AIFloat3& pos = unit->GetPos(circuit->GetLastFrame());
 			terrainMgr->AddBlocker(unit->GetCircuitDef(), pos, unit->GetUnit()->GetBuildingFacing(), true);
 		}

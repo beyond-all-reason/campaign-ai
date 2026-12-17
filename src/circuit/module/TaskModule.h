@@ -20,7 +20,7 @@ class CCircuitAI;
 class CCircuitUnit;
 class CNilTask;
 class CIdleTask;
-class CPlayerTask;
+class CExternalTask;
 class CRetreatTask;
 
 class ITaskModule: public IModule {  // CActionList; UnitManager and TaskManager
@@ -59,7 +59,7 @@ public:
 	CIdleTask* GetIdleTask() const { return idleTask; }
 	virtual CRetreatTask* EnqueueRetreat() { return nullptr; }
 
-	void AssignPlayerTask(CCircuitUnit* unit);
+	void AssignExternalTask(CCircuitUnit* unit);
 	void Resurrected(CCircuitUnit* unit);
 
 	void AddMetalPull(float value) { metalPull += value; }
@@ -86,7 +86,7 @@ protected:
 
 	CNilTask* nilTask;
 	CIdleTask* idleTask;
-	CPlayerTask* playerTask;
+	CExternalTask* externalTask;
 
 	std::shared_ptr<IMainJob> updateIdleJob;
 	std::shared_ptr<IMainJob> updateJob;
