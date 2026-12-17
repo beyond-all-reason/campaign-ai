@@ -16,8 +16,10 @@ namespace circuit {
 
 using namespace springai;
 
-CRouteAction::CRouteAction(CCircuitUnit* owner, int squareSize, float speed)
+CRouteAction::CRouteAction(CCircuitUnit* owner, bool isLoop, int squareSize, float speed)
 		: ITravelAction(owner, Type::MOVE, squareSize, speed)
+		, groupSync(nullptr)
+		, isLoop(isLoop)
 {
 	minSqDist = SQUARE(squareSize);
 }
@@ -29,16 +31,58 @@ CRouteAction::~CRouteAction()
 void CRouteAction::SetPath(const std::shared_ptr<CPathInfo>& pPath, float speed)
 {
 	assert(pPath != nullptr);
-	this->pPath = pPath;
-	this->speed = speed;
+	int pathIndex = pathIterator;
+	ITravelAction::SetPath(pPath, speed);
+	pathIterator = pathIndex;
 	lastSector = -1;
-	lastFrame = -1;
-	StateActivate();
 }
 
-void CRouteAction::InitPathIterator()
+int CRouteAction::InitPathIterator(int pathIndex)
 {
-	pathIterator = NearestPathIterator();
+	pathIterator = (pathIndex < 0) ? NearestPathIterator() : pathIndex;
+	return pathIterator;
+}
+
+void CRouteAction::NotifyGroupArrived()
+{
+	if (groupSync == nullptr) {
+		return;  // no group — proceed alone
+	}
+	// Signal arrival for the current point; once per owner per round.
+	// NOTE: an owner may signal for round R only after it travelled for R
+	// (releasedRound == R-1, or R == 0 at the start). This stops a straggler
+	// lingering near an already-passed point from re-signalling and completing
+	// the round prematurely — which would let only the fast member advance.
+	const int round = groupSync->round;
+	const bool travelled = (releasedRound == round - 1) || (round == 0);
+	if (travelled && (signaledRound < round)) {
+		++groupSync->arrived;
+		signaledRound = round;
+	}
+	// NOTE: release check runs every call, not only on signal — a member may
+	// die or leave the task after this unit signalled, shrinking the group
+	if (groupSync->arrived >= (int)groupSync->group.size()) {
+		// the whole living group has arrived — release everyone, next round
+		groupSync->arrived = 0;
+		++groupSync->round;
+	}
+}
+
+bool CRouteAction::IsGroupGathered() const
+{
+	// released once the whole living group has signalled for this round
+	// (arrived drained to 0 and round advanced past this owner's signal)
+	return (groupSync == nullptr) || ((signaledRound == groupSync->round - 1) &&
+		(groupSync->arrived == 0));
+}
+
+void CRouteAction::ConsumeRelease()
+{
+	// called by the owner right after it advances past the released point;
+	// records that this owner travelled for the current (next) round
+	if (groupSync != nullptr) {
+		releasedRound = groupSync->round - 1;
+	}
 }
 
 void CRouteAction::Update(CCircuitAI* circuit)
@@ -60,8 +104,12 @@ void CRouteAction::Update(CCircuitAI* circuit)
 			++pathIterator;
 			ConsumeRelease();  // this owner passed the point; may signal next round
 		} else {
-			StateFinish();
-			return;
+			if (isLoop) {
+				pathIterator = 0;
+			} else {
+				StateFinish();
+				return;
+			}
 		}
 	}
 	if (pathIterator == lastSector) {

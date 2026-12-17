@@ -9,7 +9,7 @@
 #define SRC_CIRCUIT_TASK_FIGHTER_DEFENDTASK_H_
 
 #include "task/fighter/SquadTask.h"
-#include "unit/action/TravelAction.h"
+#include "unit/action/RouteAction.h"
 
 namespace circuit {
 
@@ -63,7 +63,7 @@ private:
 	float targetAnchorRange = -1.f;
 
 	bool isRouteScripted = false;
-	ITravelAction::GroupSync routeSync;  // arrival signals for the scripted route
+	CRouteAction::GroupSync routeSync;  // arrival signals for the scripted route
 };
 
 } // namespace circuit

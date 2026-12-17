@@ -16,7 +16,6 @@
 #include "terrain/path/QueryPathMulti.h"
 #include "unit/action/FightAction.h"
 #include "unit/action/MoveAction.h"
-#include "unit/action/PatrolAction.h"
 #include "unit/action/RouteAction.h"
 #include "unit/action/SupportAction.h"
 #include "unit/enemy/EnemyUnit.h"
@@ -130,15 +129,14 @@ void CDefendTask::Update()
 	/*
 	 * Merge tasks if possible
 	 */
-	if (isRouteScripted) {
-		return;  // scripted route: merged units would never signal arrival
-	}
-	ISquadTask* task = GetMergeTask();
-	if (task != nullptr) {
-		task->Merge(this);
-		units.clear();
-		manager->AbortTask(this);
-		return;
+	if (!isRouteScripted) {  // scripted route: merged units would never signal arrival
+		ISquadTask* task = GetMergeTask();
+		if (task != nullptr) {
+			task->Merge(this);
+			units.clear();
+			manager->AbortTask(this);
+			return;
+		}
 	}
 
 	/*
@@ -178,10 +176,6 @@ void CDefendTask::Update()
 		}
 	}
 
-	if (isRouteScripted) {
-		return;
-	}
-
 	/*
 	 * Update target
 	 */
@@ -196,6 +190,10 @@ void CDefendTask::Update()
 			Attack(frame);
 			return;
 		}
+	}
+
+	if (isRouteScripted) {
+		return;
 	}
 
 	if (!IsQueryReady(leader)) {
@@ -247,23 +245,24 @@ void CDefendTask::SetRoute(const std::vector<AIFloat3>&& waypoints, bool isLoop)
 	routeSync.group.insert(units.begin(), units.end());
 	routeSync.arrived = 0;
 	routeSync.round = 0;
-	if (isLoop) {
-		for (CCircuitUnit* unit : units) {
-			unit->ClearAct();  // FIXME: removes DGun action
-			CPatrolAction* patrolAct = new CPatrolAction(unit, SQUARE_SIZE * 32);
-			patrolAct->SetPoints(waypoints);
-			patrolAct->SetGroupSync(&routeSync);
-			unit->PushTravelAct(patrolAct);
+
+	leader->ClearAct();  // FIXME: removes DGun action
+	CRouteAction* routeAct = new CRouteAction(leader, isLoop, SQUARE_SIZE * 32);
+	routeAct->SetPath(pPath, lowestSpeed);
+	routeAct->SetGroupSync(&routeSync);
+	int pathIndex = routeAct->InitPathIterator();
+	leader->PushTravelAct(routeAct);
+
+	for (CCircuitUnit* unit : units) {
+		if (unit == leader) {
+			continue;
 		}
-	} else {
-		for (CCircuitUnit* unit : units) {
-			unit->ClearAct();  // FIXME: removes DGun action
-			CRouteAction* routeAct = new CRouteAction(unit, SQUARE_SIZE * 32);
-			routeAct->SetPath(pPath, lowestSpeed);
-			routeAct->SetGroupSync(&routeSync);
-			routeAct->InitPathIterator();
-			unit->PushTravelAct(routeAct);
-		}
+		unit->ClearAct();  // FIXME: removes DGun action
+		routeAct = new CRouteAction(unit, isLoop, SQUARE_SIZE * 32);
+		routeAct->SetPath(pPath, lowestSpeed);
+		routeAct->SetGroupSync(&routeSync);
+		routeAct->InitPathIterator(pathIndex);
+		unit->PushTravelAct(routeAct);
 	}
 }
 

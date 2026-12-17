@@ -24,7 +24,6 @@ ITravelAction::ITravelAction(CCircuitUnit* owner, Type type, int squareSize, flo
 		, pathIterator(0)
 		, lastSector(-1)
 		, lastFrame(-1)
-		, groupSync(nullptr)
 {
 	CCircuitUnit* unit = static_cast<CCircuitUnit*>(ownerList);
 	CCircuitDef* cdef = unit->GetCircuitDef();
@@ -69,59 +68,6 @@ void ITravelAction::SetPath(const std::shared_ptr<CPathInfo>& pPath, float speed
 //	lastSector = -1;
 	lastFrame = -1;
 	StateActivate();
-}
-
-int ITravelAction::GroupSync::GetLiveCount() const
-{
-	int count = 0;
-	for (CCircuitUnit* unit : group) {
-		if (!unit->IsDead()) {
-			++count;
-		}
-	}
-	return count;
-}
-
-void ITravelAction::NotifyGroupArrived()
-{
-	if (groupSync == nullptr) {
-		return;  // no group — proceed alone
-	}
-	// Signal arrival for the current point; once per owner per round.
-	// NOTE: an owner may signal for round R only after it travelled for R
-	// (releasedRound == R-1, or R == 0 at the start). This stops a straggler
-	// lingering near an already-passed point from re-signalling and completing
-	// the round prematurely — which would let only the fast member advance.
-	const int round = groupSync->round;
-	const bool travelled = (releasedRound == round - 1) || (round == 0);
-	if (travelled && (signaledRound < round)) {
-		++groupSync->arrived;
-		signaledRound = round;
-	}
-	// NOTE: release check runs every call, not only on signal — a member may
-	// die or leave the task after this unit signalled, shrinking the group
-	if (groupSync->arrived >= groupSync->GetLiveCount()) {
-		// the whole living group has arrived — release everyone, next round
-		groupSync->arrived = 0;
-		++groupSync->round;
-	}
-}
-
-bool ITravelAction::IsGroupGathered() const
-{
-	// released once the whole living group has signalled for this round
-	// (arrived drained to 0 and round advanced past this owner's signal)
-	return (groupSync == nullptr) || ((signaledRound == groupSync->round - 1) &&
-		(groupSync->arrived == 0));
-}
-
-void ITravelAction::ConsumeRelease()
-{
-	// called by the owner right after it advances past the released point;
-	// records that this owner travelled for the current (next) round
-	if (groupSync != nullptr) {
-		releasedRound = groupSync->round - 1;
-	}
 }
 
 int ITravelAction::CalcSpeedStep(CCircuitAI* circuit, float& stepSpeed)
