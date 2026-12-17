@@ -1,21 +1,21 @@
 /*
- * PlayerTask.h
+ * ExternalTask.h
  *
  *  Created on: Feb 3, 2015
  *      Author: rlcevg
  */
 
-#ifndef SRC_CIRCUIT_TASK_PLAYERTASK_H_
-#define SRC_CIRCUIT_TASK_PLAYERTASK_H_
+#ifndef SRC_CIRCUIT_TASK_EXTERNALTASK_H_
+#define SRC_CIRCUIT_TASK_EXTERNALTASK_H_
 
 #include "task/UnitTask.h"
 
 namespace circuit {
 
-class CPlayerTask final: public IUnitTask {
+class CExternalTask final: public IUnitTask {
 public:
-	CPlayerTask(ITaskModule* mgr);
-	virtual ~CPlayerTask();
+	CExternalTask(ITaskModule* mgr);
+	virtual ~CExternalTask();
 
 	virtual void Start(CCircuitUnit* unit) override;
 	virtual void Update() override;
@@ -27,4 +27,4 @@ public:
 
 } // namespace circuit
 
-#endif // SRC_CIRCUIT_TASK_PLAYERTASK_H_
+#endif // SRC_CIRCUIT_TASK_EXTERNALTASK_H_
