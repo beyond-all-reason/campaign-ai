@@ -393,6 +393,14 @@ function widget:AssembleSquad()
     Spring.SendSkirmishAIMessage(teamID1, msg)
     dm_handle.selectedWave = assambleSquadID
 end
+function widget:FinishSquad()
+    if dm_handle.selectedWave then
+        local msg = aiMsg.MsgBuilder.new()
+            :cmdValue(aiMsg.Topic.SQUAD_REQUEST_FINISH, dm_handle.selectedWave)
+            :toString()
+        Spring.SendSkirmishAIMessage(teamID1, msg)
+    end
+end
 
 function widget:SendSameSpeed(isSame)
     local squadID = 10
