@@ -464,19 +464,9 @@ class Manager {
 		slot.recruitTaskId = task.id;
 	}
 
-	private void CheckBuiltUnit(Slot@ slot) {
-		CCircuitUnit@ unit = ai.GetTeamUnit(slot.unitId);
-		if (unit is null)
-			slot.state = ESlotState::NOT_RECRUITED;
-		else if (unit.task.GetType() == Task::Type::PLAYER)  // the mission controls it, and would take the next one too
-			slot.state = ESlotState::REMOVED;
-	}
-
 	private void PlaceOrders(Squad@ squad, bool isFactoryRequired) {
 		array<Slot@>@ slots = squad.req.slots;
 		for (uint i = 0; i < slots.length(); ++i) {
-			if (slots[i].state == ESlotState::BUILT)
-				CheckBuiltUnit(slots[i]);
 			if (slots[i].state == ESlotState::NOT_RECRUITED)
 				PlaceOrder(squad, slots[i], isFactoryRequired);
 		}
@@ -484,10 +474,23 @@ class Manager {
 
 	// Every decision about a gathering squad: what to order, when it is finished, when it can't gather at all
 	private void UpdateGathering(Squad@ squad, bool isFactoryRequired) {
+		array<Slot@>@ slots = squad.req.slots;
+		for (uint i = 0; i < slots.length(); ++i) {
+			if (slots[i].state != ESlotState::BUILT)
+				continue;
+			CCircuitUnit@ unit = ai.GetTeamUnit(slots[i].unitId);
+			if (unit is null)
+				slots[i].state = ESlotState::NOT_RECRUITED;
+			else if (unit.task.GetType() == Task::Type::PLAYER)  // the mission controls it, and would take the next one too
+				slots[i].state = ESlotState::REMOVED;
+		}
 		PlaceOrders(squad, isFactoryRequired);
+
+		if (squad.req.IsGathering())
+			return;
 		if (squad.task !is null)
-			CheckSquadFinished(squad);
-		else if (!squad.req.slots.isEmpty() && !squad.req.IsGathering())
+			FinishSquad(squad);
+		else if (!slots.isEmpty())
 			DisbandSquad(squad);
 	}
 
@@ -594,14 +597,12 @@ class Manager {
 		}
 	}
 
-	private void CheckSquadFinished(Squad@ squad) {
-		if (squad.state == ESquadState::GATHERING && !squad.req.IsGathering()) {
-			IFighterTask@ fighterTask = cast<IFighterTask>(squad.task);
-			fighterTask.isRegroupAllowed = true;
-			fighterTask.vipTargetId = squad.req.vipTargetId;
-			squad.state = ESquadState::FINISHED;
-			LuaMsg::mgr.SigSquadFinished(squad.req.squadId);
-		}
+	private void FinishSquad(Squad@ squad) {
+		IFighterTask@ fighterTask = cast<IFighterTask>(squad.task);
+		fighterTask.isRegroupAllowed = true;
+		fighterTask.vipTargetId = squad.req.vipTargetId;
+		squad.state = ESquadState::FINISHED;
+		LuaMsg::mgr.SigSquadFinished(squad.req.squadId);
 	}
 
 	// Invoked by Military::AiMakeTask
@@ -612,7 +613,8 @@ class Manager {
 
 		Squad@ squad = squads[req.squadId];
 		UpdateSquadTask(squad);
-		CheckSquadFinished(squad);
+		if (!req.IsGathering())
+			FinishSquad(squad);
 
 		return squad.task;
 	}
@@ -675,7 +677,7 @@ class Manager {
 		}
 
 		squad.req.ClearForFinish();
-		CheckSquadFinished(squad);
+		FinishSquad(squad);
 		return true;
 	}
 
@@ -885,7 +887,7 @@ class Manager {
 			return false;
 		}
 
-		CheckSquadFinished(selSquad);
+		FinishSquad(selSquad);
 		return true;
 	}
 
