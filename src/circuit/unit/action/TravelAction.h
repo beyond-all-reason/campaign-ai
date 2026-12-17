@@ -49,6 +49,7 @@ public:
 	void SetGroupSync(GroupSync* sync) { groupSync = sync; }
 	void NotifyGroupArrived();  // signal: this unit reached the control point
 	bool IsGroupGathered() const;  // true when the whole group has signalled
+	void ConsumeRelease();  // mark this owner released; allows next-round signal
 
 protected:
 	int CalcSpeedStep(CCircuitAI* circuit, float& stepSpeed);
@@ -63,6 +64,7 @@ protected:
 
 	GroupSync* groupSync;  // shared by all actions of the same route group; task-owned
 	int signaledRound = -1;  // control-point round this owner last signalled at
+	int releasedRound = -1;  // round this owner last passed (advanced past)
 
 #ifdef DEBUG_VIS
 public:

@@ -76,6 +76,7 @@ void CPatrolAction::Update(CCircuitAI* circuit)
 			return;  // hold at the control point until all members signal
 		}
 		pointIndex = (pointIndex + 1) % (int)points.size();
+		ConsumeRelease();  // this owner passed the point; may signal next round
 		StateActivate();
 	}
 

@@ -58,6 +58,7 @@ void CRouteAction::Update(CCircuitAI* circuit)
 				return;  // hold at the control point until all members signal
 			}
 			++pathIterator;
+			ConsumeRelease();  // this owner passed the point; may signal next round
 		} else {
 			StateFinish();
 			return;
