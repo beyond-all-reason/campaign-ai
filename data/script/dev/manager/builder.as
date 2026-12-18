@@ -74,6 +74,10 @@ void AiLoad(IStream& istream)
 		energizer1.AddAttribute(Unit::Attr::BASE.type);
 	if (energizer2 !is null)
 		energizer2.AddAttribute(Unit::Attr::BASE.type);
+
+	// NOTE: Main::AiUnitFinished is not invoked for the units of a savegame
+	foreach (CCircuitUnit@ unit : ai.GetUnits(false))
+		Main::structures.insert(unit.id, @unit);
 }
 
 void AiSave(OStream& ostream)
