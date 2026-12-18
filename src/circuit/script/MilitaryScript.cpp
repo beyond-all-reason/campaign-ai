@@ -43,6 +43,9 @@ CMilitaryScript::CMilitaryScript(CScriptManager* scr, CMilitaryManager* mgr)
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void SetWatchdogEnabled(bool)", asMETHOD(CMilitaryManager, SetWatchdogEnabled), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void SetDefenceTasksEnabled(bool)", asMETHOD(CMilitaryManager, SetDefenceTasksEnabled), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void SetTriggersStepEnabled(bool)", asMETHOD(CMilitaryManager, SetTriggersStepEnabled), asCALL_THISCALL); ASSERT(r >= 0);
+	r = engine->RegisterObjectMethod("CMilitaryManager", "void SetScoutEnabled(bool)", asMETHOD(CMilitaryManager, SetScoutEnabled), asCALL_THISCALL); ASSERT(r >= 0);
+	r = engine->RegisterObjectMethod("CMilitaryManager", "void SetRaidEnabled(bool)", asMETHOD(CMilitaryManager, SetRaidEnabled), asCALL_THISCALL); ASSERT(r >= 0);
+	r = engine->RegisterObjectMethod("CMilitaryManager", "void SetAttackEnabled(bool)", asMETHOD(CMilitaryManager, SetAttackEnabled), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "IUnitTask@+ GetTaskById(Id) const", asMETHOD(CMilitaryManager, GetTaskById), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void AssignTask(CCircuitUnit@, IUnitTask@+)", asMETHODPR(CMilitaryManager, AssignTask, (CCircuitUnit*, IUnitTask*), void), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void AddTriggerZone(Id, CPolygon@+)", asMETHOD(CMilitaryManager, AddTriggerZone), asCALL_THISCALL); ASSERT(r >= 0);
