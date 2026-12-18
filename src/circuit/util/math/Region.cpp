@@ -15,18 +15,13 @@ using namespace springai;
 CPolygon::CPolygon(F3Vec&& points)
 		: box(points[0].x, points[0].x, points[0].z, points[0].z)
 		, verts(points)
-		, center(ZeroVector)
 {
 	for (const AIFloat3& v : verts) {
 		box.Add(v);
 	}
 	Triangulate::Process(verts, tris);
 	CalcArea();
-
-	for (const AIFloat3& p : verts) {
-		center += p;
-	}
-	center /= verts.size();
+	CalcCenter();
 
 	float maxSqDist = 0.0f;
 	for (const AIFloat3& p : verts) {
@@ -118,6 +113,30 @@ void CPolygon::CalcArea()
 		areas.push_back(Triangulate::Area(verts[tris[i * 3 + 0]], verts[tris[i * 3 + 1]], verts[tris[i * 3 + 2]]));
 	}
 	area = Triangulate::Area(verts);
+}
+
+void CPolygon::CalcCenter()
+{
+	center = ZeroVector;
+	for (const AIFloat3& p : verts) {
+		center += p;
+	}
+	center /= verts.size();
+	if (ContainsPoint(center)) {
+		return;
+	}
+
+	float maxArea = 0.f;
+	for (size_t i = 0; i + 2 < tris.size(); i += 3) {
+		const AIFloat3& a = verts[tris[i + 0]];
+		const AIFloat3& b = verts[tris[i + 1]];
+		const AIFloat3& c = verts[tris[i + 2]];
+		const float triArea = Triangulate::Area(a, b, c);
+		if (maxArea < triArea) {
+			maxArea = triArea;
+			center = (a + b + c) / 3;
+		}
+	}
 }
 
 CRegion::CRegion(std::vector<CPolygon*>&& polys)
