@@ -130,6 +130,16 @@ void CCircuitUnit::PushTravelAct(ITravelAction* action)
 	travelAct = action;
 }
 
+void CCircuitUnit::ReplaceTravelAct(ITravelAction* action)
+{
+	if (travelAct == nullptr) {
+		PushTravelAct(action);
+	} else {
+		Replace(travelAct, action);
+		travelAct = action;
+	}
+}
+
 bool CCircuitUnit::IsMoveFailed(int frame)
 {
 	if (frame - failFrame >= FRAMES_PER_SEC * 3) {

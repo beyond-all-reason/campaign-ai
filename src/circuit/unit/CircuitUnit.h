@@ -91,6 +91,7 @@ public:
 	CDGunAction* GetDGunAct() const { return dgunAct; }
 	void PushTravelAct(ITravelAction* action);
 	ITravelAction* GetTravelAct() const { return travelAct; }
+	void ReplaceTravelAct(ITravelAction* action);
 
 	void SetIsFinished() { isFinished = true; }
 	bool IsFinished() const { return isFinished; }

@@ -7,6 +7,7 @@
 
 #include "unit/action/RouteAction.h"
 #include "unit/CircuitUnit.h"
+#include "task/UnitTask.h"
 #include "CircuitAI.h"
 #include "util/Utils.h"
 
@@ -33,7 +34,7 @@ void CRouteAction::SetPath(const std::shared_ptr<CPathInfo>& pPath, float speed)
 	assert(pPath != nullptr);
 	int pathIndex = pathIterator;
 	ITravelAction::SetPath(pPath, speed);
-	pathIterator = pathIndex;
+	pathIterator = pathIndex;  // restore pathIterator
 	lastSector = -1;
 }
 
@@ -83,6 +84,9 @@ void CRouteAction::ConsumeRelease()
 	if (groupSync != nullptr) {
 		releasedRound = groupSync->round - 1;
 	}
+
+	CCircuitUnit* unit = static_cast<CCircuitUnit*>(ownerList);
+	unit->GetTask()->OnTravelPoint(unit);
 }
 
 void CRouteAction::Update(CCircuitAI* circuit)

@@ -76,6 +76,7 @@ enum ESignal {
 	SQUAD_FINISHED                   = 201,
 	SQUAD_DISBANDED                  = 202,
 	SQUAD_RETREATED                  = 203,
+	SQUAD_POINT_REACHED              = 204,
 	REGION_ENTER                     = 301,
 	REGION_EXIT                      = 302,
 }

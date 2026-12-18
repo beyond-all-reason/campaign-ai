@@ -30,6 +30,8 @@ public:
 	virtual void Start(CCircuitUnit* unit) override;
 	virtual void Update() override;
 
+	virtual void OnTravelPoint(CCircuitUnit* unit) override;
+
 	// Script API
 	virtual void SetTargetPos(const springai::AIFloat3& pos) override;
 	void SetRoute(const std::vector<springai::AIFloat3>&& waypoints, bool isLoop);

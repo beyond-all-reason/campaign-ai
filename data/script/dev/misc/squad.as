@@ -926,6 +926,16 @@ class Manager {
 			LuaMsg::mgr.SigRegionEnter(dstZoneId, squad.id);
 	}
 
+	// Invoked by Military::AiPointReached
+	void SquadRoutePointReached(IUnitTask@ task) {
+		bool success;
+		Squad@ squad = taskToSquad.find(task.id, success);
+		if (!success)
+			return;
+
+		LuaMsg::mgr.SigRoutePointReached(squad.id);
+	}
+
 	void ClearBuildTaskToReq(Id taskId) {
 		buildTaskToReq.erase(taskId);
 	}

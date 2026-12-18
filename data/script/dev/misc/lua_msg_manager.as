@@ -521,6 +521,10 @@ class Manager {
 		Signal(ESignal::REGION_EXIT, regionId, squadId);
 	}
 
+	void SigRoutePointReached(Id squadId) {
+		Signal(ESignal::SQUAD_POINT_REACHED, squadId);
+	}
+
 	/*
 	 * Helpers
 	 */

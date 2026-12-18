@@ -32,6 +32,11 @@ void AiTaskZoneChanged(CCircuitUnit@ unit, int srcZoneId, int dstZoneId)
 	Squad::mgr.SquadZoneChanged(unit, srcZoneId, dstZoneId);
 }
 
+void AiPointReached(IUnitTask@ task)
+{
+	Squad::mgr.SquadRoutePointReached(task);
+}
+
 void AiUnitAdded(CCircuitUnit@ unit, Unit::UseAs usage)
 {
 }

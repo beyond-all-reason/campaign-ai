@@ -223,6 +223,13 @@ void CDefendTask::Update()
 	});
 }
 
+void CDefendTask::OnTravelPoint(CCircuitUnit* unit)
+{
+	if (unit == leader) {
+		static_cast<CMilitaryManager*>(manager)->PointReached(this);
+	}
+}
+
 void CDefendTask::SetTargetPos(const AIFloat3& pos)
 {
 	targetPos = pos;
@@ -246,23 +253,21 @@ void CDefendTask::SetRoute(const std::vector<AIFloat3>&& waypoints, bool isLoop)
 	routeSync.arrived = 0;
 	routeSync.round = 0;
 
-	leader->ClearAct();  // FIXME: removes DGun action
 	CRouteAction* routeAct = new CRouteAction(leader, isLoop, SQUARE_SIZE * 32);
 	routeAct->SetPath(pPath, lowestSpeed);
 	routeAct->SetGroupSync(&routeSync);
 	int pathIndex = routeAct->InitPathIterator();
-	leader->PushTravelAct(routeAct);
+	leader->ReplaceTravelAct(routeAct);
 
 	for (CCircuitUnit* unit : units) {
 		if (unit == leader) {
 			continue;
 		}
-		unit->ClearAct();  // FIXME: removes DGun action
 		routeAct = new CRouteAction(unit, isLoop, SQUARE_SIZE * 32);
 		routeAct->SetPath(pPath, lowestSpeed);
 		routeAct->SetGroupSync(&routeSync);
 		routeAct->InitPathIterator(pathIndex);
-		unit->PushTravelAct(routeAct);
+		unit->ReplaceTravelAct(routeAct);
 	}
 }
 
