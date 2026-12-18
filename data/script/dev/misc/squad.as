@@ -528,8 +528,8 @@ class Manager {
 		return true;
 	}
 
-	// Invoked by LuaMsg::Manager::SquadRequestFinish
-	bool FinishRequestId(Id squadId) {
+	// Invoked by LuaMsg::Manager::SquadFinish
+	bool FinishSquadId(Id squadId) {
 		bool success;
 		Squad@ squad = squads.find(squadId, success);
 		if (!success)

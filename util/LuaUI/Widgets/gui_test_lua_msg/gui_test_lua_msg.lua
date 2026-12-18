@@ -396,7 +396,7 @@ end
 function widget:FinishSquad()
     if dm_handle.selectedWave then
         local msg = aiMsg.MsgBuilder.new()
-            :cmdValue(aiMsg.Topic.SQUAD_REQUEST_FINISH, dm_handle.selectedWave)
+            :cmdValue(aiMsg.Topic.SQUAD_FINISH, dm_handle.selectedWave)
             :toString()
         Spring.SendSkirmishAIMessage(teamID1, msg)
     end
