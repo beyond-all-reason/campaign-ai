@@ -22,7 +22,6 @@ enum ELuaMsg {
 	ENABLE_UNITS_CONTROL             =   4,  // array of unitIDs
 	DISABLE_UNITS_CONTROL            =   5,  // array of unitIDs
 	SET_AI_STATE                     =   6,  // EAIStateParam
-	UPDATE_CEASEFIRES                =   7,  // no params
 
 	SET_UNITDEF_RETREAT_HP           =  11,
 	SET_FACTORY_ACTIVE               =  12,
@@ -31,6 +30,9 @@ enum ELuaMsg {
 	AI_UPDATE_LOOP_PARAMS            =  15,
 	AI_CONSTRUCTION_PARAMS           =  16,
 	AI_MILITARY_PARAMS               =  17,
+
+	// Broadcasts and syncs start at 50
+	UPDATE_CEASEFIRES                =  51,
 
 	// Base starts at 100
 	BASE_REGION_ID                   = 101,
