@@ -177,6 +177,9 @@ public:
 
 	float GetRangeUnitCountCompensatorScale();
 
+	// Script hooks
+	void PointReached(IUnitTask* task);
+
 	// Script API
 	void SetUpdateIdleEnabled(bool isEnabled);
 	void SetUpdateEnabled(bool isEnabled);

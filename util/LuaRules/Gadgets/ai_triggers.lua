@@ -62,6 +62,12 @@ local triggers = {
 		local squadID = tonumber(dataStr)
 		Spring.Echo("Squad Retreated: " .. squadID)
 	end,
+
+	[tostring(aiMsg.Signal.SQUAD_POINT_REACHED)] = function(teamID, dataStr)
+		-- "ai_squad_point_reached:<squadID>"
+		local squadID = tonumber(dataStr)
+		Spring.Echo("Squad Point Reached: " .. squadID)
+	end,
 }
 
 local function HandleAiCall(cmd, teamID, dataStr)

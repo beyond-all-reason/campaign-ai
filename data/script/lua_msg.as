@@ -56,6 +56,8 @@ enum ELuaMsg {
 	SQUAD_PATH_PARAMS                = 215,
 	SQUAD_ESCORT                     = 216,
 	SQUAD_RETREAT                    = 217,
+	SQUAD_ROUTE                      = 218,
+	SQUAD_PATROL                     = 219,
 
 	// Region starts at 300
 	BUILD_REGION_ID                  = 301,
@@ -74,6 +76,7 @@ enum ESignal {
 	SQUAD_FINISHED                   = 201,
 	SQUAD_DISBANDED                  = 202,
 	SQUAD_RETREATED                  = 203,
+	SQUAD_POINT_REACHED              = 204,
 	REGION_ENTER                     = 301,
 	REGION_EXIT                      = 302,
 }

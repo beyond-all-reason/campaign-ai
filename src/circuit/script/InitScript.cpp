@@ -27,6 +27,7 @@
 #include "angelscript/include/angelscript.h"
 #include "angelscript/add_on/scriptarray/scriptarray.h"
 #include "angelscript/add_on/scriptdictionary/scriptdictionary.h"
+//#include "angelscript/add_on/aatc/aatc_container_vector.hpp"  // required to register vector<AIFloat3>
 // FIXME: MinGW didn't like asbind20
 //#include "asbind20/asbind.hpp"
 //#include "asbind20/operators.hpp"  // _this, const_this, param<T>, ->return<T>()
@@ -321,6 +322,28 @@ static CScriptArray* IUnitTask_GetUnits(IUnitTask* task)
 	return arr;
 }
 
+static std::vector<AIFloat3> ParseWaypoints(const CScriptArray* array)
+{
+	std::vector<AIFloat3> route;
+	route.reserve(array->GetSize());
+	for (asUINT i = 0; i < array->GetSize(); ++i) {
+		route.push_back(*static_cast<const AIFloat3*>(array->At(i)));
+	}
+	return route;
+}
+
+static void CDefendTask_SetRoute(CDefendTask* task, const CScriptArray* array)
+{
+	std::vector<AIFloat3> route = ParseWaypoints(array);
+	task->SetRoute(std::move(route), false);
+}
+
+static void CDefendTask_SetPatrol(CDefendTask* task, const CScriptArray* array)
+{
+	std::vector<AIFloat3> route = ParseWaypoints(array);
+	task->SetRoute(std::move(route), true);
+}
+
 template<class From, class To>
 To* RefCast(From* src)
 {
@@ -600,6 +623,8 @@ void CInitScript::RegisterCore()
 	r = engine->RegisterGlobalFunction("AIFloat3 AiSign(const AIFloat3)", asFUNCTION(float3::sign), asCALL_CDECL); ASSERT(r >= 0);
 
 	r = engine->RegisterObjectMethod("AIFloat3", "bool IsInRange(const AIFloat3& in, float) const", asFUNCTION(geom::is_in_range), asCALL_CDECL_OBJFIRST); ASSERT(r >= 0);
+	// NOTE: can't register vector<AIFloat3>: 1) 'operator<' required; 2) seems broken in AS 2.39.0 WIP
+//	aatc::container::tempspec::vector<AIFloat3>::Register(engine, "AIFloat3");
 
 	// RegisterGeometry
 	geom::CPolygon::RegisterRefCounted(engine, "CPolygon");
@@ -986,7 +1011,9 @@ void CInitScript::RegisterCDefendTask(asIScriptEngine* engine)
 {
 	RegisterISquadTask<CDefendTask>(engine, "CDefendTask");
 	RegisterCast<ISquadTask, CDefendTask>(engine, "ISquadTask", "CDefendTask");
-//	int r;
+	int r;
+	r = engine->RegisterObjectMethod("CDefendTask", "void SetRoute(const array<AIFloat3>@+)", asFUNCTION(CDefendTask_SetRoute), asCALL_CDECL_OBJFIRST); ASSERT(r >= 0);
+	r = engine->RegisterObjectMethod("CDefendTask", "void SetPatrol(const array<AIFloat3>@+)", asFUNCTION(CDefendTask_SetPatrol), asCALL_CDECL_OBJFIRST); ASSERT(r >= 0);
 }
 
 void CInitScript::RegisterCSuperTask(asIScriptEngine* engine)

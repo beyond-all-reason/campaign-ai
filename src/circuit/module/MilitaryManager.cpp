@@ -1615,6 +1615,11 @@ float CMilitaryManager::GetRangeUnitCountCompensatorScale()
 	return threatRangeScaling.scale;
 }
 
+void CMilitaryManager::PointReached(IUnitTask* task)
+{
+	static_cast<CMilitaryScript*>(script)->PointReached(task);
+}
+
 void CMilitaryManager::SetUpdateIdleEnabled(bool isEnabled)
 {
 	isUpdateIdleStarted = true;

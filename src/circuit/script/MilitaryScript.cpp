@@ -87,6 +87,7 @@ bool CMilitaryScript::Init()
 	militaryInfo.makeDefence = script->GetFunc(mod, "void AiMakeDefence(int, const AIFloat3& in)");
 	militaryInfo.taskResigned = script->GetFunc(mod, "void AiTaskResigned(CCircuitUnit@)");
 	militaryInfo.taskZoneChanged = script->GetFunc(mod, "void AiTaskZoneChanged(CCircuitUnit@, int, int)");
+	militaryInfo.pointReached = script->GetFunc(mod, "void AiPointReached(IUnitTask@+)");
 	return true;
 }
 
@@ -123,6 +124,17 @@ void CMilitaryScript::TaskZoneChanged(CCircuitUnit* unit, int srcZoneId, int dst
 	ctx->SetArgObject(0, unit);
 	ctx->SetArgDWord(1, srcZoneId);
 	ctx->SetArgDWord(2, dstZoneId);
+	script->Exec(ctx);
+	script->ReturnContext(ctx);
+}
+
+void CMilitaryScript::PointReached(IUnitTask* task)
+{
+	if (militaryInfo.pointReached == nullptr) {
+		return;
+	}
+	asIScriptContext* ctx = script->PrepareContext(militaryInfo.pointReached);
+	ctx->SetArgObject(0, task);
 	script->Exec(ctx);
 	script->ReturnContext(ctx);
 }

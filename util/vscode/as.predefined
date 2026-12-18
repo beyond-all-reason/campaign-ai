@@ -784,6 +784,8 @@ class CDefendTask{
 	const IFighterTask@ opImplCast() const;
 	ISquadTask@ opImplCast();
 	const ISquadTask@ opImplCast() const;
+	void SetRoute(const AIFloat3[]@);
+	void SetPatrol(const AIFloat3[]@);
 	const int id;
 	int tag;
 	bool isScripted;

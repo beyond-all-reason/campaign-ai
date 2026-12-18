@@ -67,8 +67,9 @@ public:
 	virtual void OnUnitDestroyed(CCircuitUnit* unit, CEnemyInfo* attacker) = 0;
 	void OnUnitMoveFailed(CCircuitUnit* unit);
 
-	virtual void OnTravelEnd(CCircuitUnit* unit);
-	virtual void OnRearmStart(CCircuitUnit* unit);
+	virtual void OnTravelPoint(CCircuitUnit* unit) {}
+	virtual void OnTravelEnd(CCircuitUnit* unit) {}
+	virtual void OnRearmStart(CCircuitUnit* unit) {}
 
 	int GetId() const { return id; }
 	int GetUnitCount() const { return units.size(); }  // Script API
