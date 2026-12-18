@@ -51,6 +51,7 @@ enum ELuaMsg {
 	SQUAD_REQUEST_CANCEL             = 203,
 	SQUAD_REQUEST_PARAMS             = 204,
 	SQUAD_REQUEST_ASSEMBLE           = 205,
+	SQUAD_REQUEST_FINISH             = 206,
 	// Squad starts at 210
 	SQUAD_ID                         = 211,
 	SQUAD_DISBAND                    = 212,

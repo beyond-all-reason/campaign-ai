@@ -197,6 +197,17 @@ class Request {
 		recruitTasks.clear();
 	}
 
+	// A unit in production is built to the end, but does not join the squad
+	void ClearForFinish() {
+		for (auto it = recruitTasks.begin(); it++;) {
+			mgr.ClearBuildTaskToReq(it.current());
+			IUnitTask@ task = aiFactoryMgr.GetTaskById(it.current());
+			if (cast<IBuilderTask>(task).target is null)
+				task.Abort();
+		}
+		recruitTasks.clear();
+	}
+
 	void ClearForCompose() {
 		ClearForRepeat();
 		unitDefs.clear();
@@ -514,6 +525,32 @@ class Manager {
 		}
 
 		DestroyRequest(squad);
+		return true;
+	}
+
+	// Invoked by LuaMsg::Manager::SquadFinish
+	bool FinishSquadId(Id squadId) {
+		bool success;
+		Squad@ squad = squads.find(squadId, success);
+		if (!success)
+			return false;
+
+		// NOTE: The state of a squad that waits to regather is still FINISHED
+		if (squad.task is null) {
+			AiLog("Squad " + squadId + ": has no units yet and keeps gathering");
+			return false;
+		}
+		if (squad.state == ESquadState::FINISHED)
+			return false;
+
+		Request@ req = squad.req;
+		req.ClearForFinish();
+		for (auto it = req.unitDefs.begin(); it++;) {
+			Amount@ am = it.current_value();
+			am.assignedCount = am.amount;  // no more units join until the squad regathers
+		}
+		req.unitNum = squad.task.GetUnitCount();
+		CheckSquadFinished(squad, req.unitNum);
 		return true;
 	}
 
