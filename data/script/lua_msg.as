@@ -31,6 +31,9 @@ enum ELuaMsg {
 	AI_CONSTRUCTION_PARAMS           =  16,
 	AI_MILITARY_PARAMS               =  17,
 
+	// Broadcasts and syncs start at 50
+	UPDATE_CEASEFIRES                =  51,
+
 	// Base starts at 100
 	BASE_REGION_ID                   = 101,
 	BASE_REGION_CANCEL               = 102,

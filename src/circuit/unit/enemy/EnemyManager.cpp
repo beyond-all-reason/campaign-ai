@@ -35,7 +35,7 @@ using namespace terrain;
 CEnemyManager::CEnemyManager(CCircuitAI* circuit)
 		: circuit(circuit)
 		, enemyIterator(0)
-		, dyingFrame(-1)
+		, dropFrame(-1)
 		, pGroupData(&groupData0)
 		, enemyGroups(groupData0.enemyGroups)
 		, minThreatGroupIdx(0)
@@ -55,12 +55,12 @@ CEnemyManager::CEnemyManager(CCircuitAI* circuit)
 
 CEnemyManager::~CEnemyManager()
 {
-//	for (CEnemyUnit* enemy : enemyDying) {
+//	for (CEnemyUnit* enemy : droppedEnemies) {
 //		enemy->SetDead();
 //	}
-//	enemyDying.clear();
+//	droppedEnemies.clear();
 	for (CEnemyUnit* enemy : enemyUpdates) {
-		if (enemy->IsDead() || enemy->IsDying()) {  // instance is not in enemyUnits
+		if (enemy->IsDead() || enemy->IsDropped()) {  // instance is not in enemyUnits
 			delete enemy;
 		}
 	}
@@ -87,7 +87,7 @@ void CEnemyManager::ApplyAuthority(CCircuitAI* authority)
 			enemy->SetCircuitDef(authority->GetCircuitDef(enemy->GetCircuitDef()->GetId()));
 		}
 	}
-	for (CEnemyUnit* enemy : enemyDying) {
+	for (CEnemyUnit* enemy : droppedEnemies) {
 		delete enemy->GetUnit();
 		enemy->unit = WrappUnit::GetInstance(authority->GetSkirmishAIId(), enemy->GetId());
 		if (enemy->GetCircuitDef() != nullptr) {
@@ -115,11 +115,11 @@ void CEnemyManager::UpdateEnemyDatas(CQuadField& quadField)
 	if (enemyIterator >= enemyUpdates.size()) {
 		enemyIterator = 0;
 	}
-	if (dyingFrame < circuit->GetLastFrame() - 1) {
-		for (CEnemyUnit* enemy : enemyDying) {
+	if (dropFrame < circuit->GetLastFrame() - 1) {
+		for (CEnemyUnit* enemy : droppedEnemies) {
 			enemy->SetDead();
 		}
-		enemyDying.clear();
+		droppedEnemies.clear();
 	}
 
 	// stagger the Update's
@@ -129,7 +129,7 @@ void CEnemyManager::UpdateEnemyDatas(CQuadField& quadField)
 	const int maxFrame = circuit->GetLastFrame() - FRAMES_PER_SEC * 60 * 20;
 	while ((enemyIterator < enemyUpdates.size()) && (n != 0)) {
 		CEnemyUnit* enemy = enemyUpdates[enemyIterator];
-		if (enemy->IsDying()) {
+		if (enemy->IsDropped()) {
 			++enemyIterator;
 			continue;
 		}
@@ -141,7 +141,7 @@ void CEnemyManager::UpdateEnemyDatas(CQuadField& quadField)
 
 		int frame = enemy->GetLastSeen();
 		if ((frame != -1) && (maxFrame >= frame)) {
-			DyingEnemy(enemy);
+			DropEnemy(enemy);
 			++enemyIterator;
 			continue;
 		}
@@ -149,7 +149,7 @@ void CEnemyManager::UpdateEnemyDatas(CQuadField& quadField)
 		if (enemy->IsInRadarOrLOS()) {
 			const AIFloat3& pos = enemy->GetUnit()->GetPos();
 			if (CTerrainData::IsNotInBounds(pos)) {  // NOTE: Unit id validation. No EnemyDestroyed sometimes apparently
-				DyingEnemy(enemy);
+				DropEnemy(enemy);
 				++enemyIterator;
 				continue;
 			}
@@ -350,18 +350,18 @@ void CEnemyManager::UnregisterEnemyFake(CEnemyFake* data)
 void CEnemyManager::UnregisterEnemyUnit(CEnemyUnit* data)
 {
 	enemyUnits.erase(data->GetId());
-	data->SetDying();
+	data->SetDropped();
 }
 
-void CEnemyManager::DyingEnemy(CEnemyUnit* enemy, int frame)
+void CEnemyManager::DropEnemy(CEnemyUnit* enemy, int frame)
 {
-	dyingFrame = frame;
-	DyingEnemy(enemy);
+	dropFrame = frame;
+	DropEnemy(enemy);
 }
 
-void CEnemyManager::DyingEnemy(CEnemyUnit* enemy)
+void CEnemyManager::DropEnemy(CEnemyUnit* enemy)
 {
-	enemyDying.insert(enemy);
+	droppedEnemies.insert(enemy);
 	UnregisterEnemyUnit(enemy);
 }
 

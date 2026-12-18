@@ -45,7 +45,7 @@ public:
 	void EnemyLeaveLOS(CEnemyUnit* enemy);
 	void EnemyEnterRadar(CEnemyUnit* enemy);
 	void EnemyLeaveRadar(CEnemyUnit* enemy);
-	bool EnemyDestroyed(CEnemyUnit* enemy);
+	bool EnemyDropped(CEnemyUnit* enemy);
 
 	void AddFakeEnemy(CEnemyFake* enemy);
 	void DelFakeEnemy(CEnemyFake* enemy);

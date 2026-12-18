@@ -135,7 +135,7 @@ private:
 	int EnemyEnterRadar(CEnemyInfo* enemy);
 	int EnemyLeaveRadar(CEnemyInfo* enemy);
 	int EnemyDamaged(CEnemyInfo* enemy);
-	int EnemyDestroyed(CEnemyInfo* enemy);
+	int EnemyDropped(CEnemyInfo* enemy);
 	int PlayerCommand(const std::vector<CCircuitUnit*>& units);
 //	int CommandFinished(CCircuitUnit* unit, int commandTopicId, springai::Command* cmd);
 	int Load(std::istream& is);
@@ -180,13 +180,15 @@ public:
 
 	CAllyTeam* GetAllyTeam() const { return allyTeam; }
 
+	void UpdateCeasefires();
+
 	bool UnitControl(CCircuitUnit* unit, bool isEnable);
 	bool UnitControl(ICoreUnit::Id unitId, bool isEnable) { return UnitControl(GetTeamUnit(unitId), isEnable); }
 
 	void AddActionUnit(CCircuitUnit* unit) { actionUnits.push_back(unit); }
 
 private:
-	void UpdateDyingEnemies();
+	void UpdateDroppedEnemies();
 	void UpdateActions();
 	void UpdateDeadActions();
 	void RefreshUnits();
