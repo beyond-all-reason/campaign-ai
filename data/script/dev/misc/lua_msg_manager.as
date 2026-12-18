@@ -83,7 +83,7 @@ class Manager {
 			{formatInt(ELuaMsg::SQUAD_REQUEST_CANCEL), LuaMsgFunc(this.SquadRequestCancel)},
 			{formatInt(ELuaMsg::SQUAD_REQUEST_PARAMS), LuaMsgFunc(this.SquadRequestParams)},
 			{formatInt(ELuaMsg::SQUAD_REQUEST_ASSEMBLE), LuaMsgFunc(this.SquadRequestAssemble)},
-			{formatInt(ELuaMsg::SQUAD_FINISH), LuaMsgFunc(this.SquadFinish)},
+			{formatInt(ELuaMsg::SQUAD_REQUEST_FINISH), LuaMsgFunc(this.SquadFinish)},
 
 			{formatInt(ELuaMsg::SQUAD_ID), LuaMsgFunc(this.SelectSquadId)},
 			{formatInt(ELuaMsg::SQUAD_DISBAND), LuaMsgFunc(this.SquadDisband)},
