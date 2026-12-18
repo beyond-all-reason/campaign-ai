@@ -1398,9 +1398,9 @@ int CCircuitAI::PlayerCommand(const std::vector<CCircuitUnit*>& units)
 	for (CCircuitUnit* unit : units) {
 		if ((unit != nullptr)
 			&& (unit->GetTask()->GetType() != IUnitTask::Type::NIL)  // ignore orders to nanoframes
-			&& (unit->GetTask()->GetType() != IUnitTask::Type::PLAYER))
+			&& (unit->GetTask()->GetType() != IUnitTask::Type::EXTERNAL))
 		{
-			unit->GetTask()->GetManager()->AssignPlayerTask(unit);
+			unit->GetTask()->GetManager()->AssignExternalTask(unit);
 		}
 	}
 
@@ -1705,15 +1705,15 @@ bool CCircuitAI::UnitControl(CCircuitUnit* unit, bool isEnable)
 		return false;
 	}
 	if (isEnable) {
-		if (unit->GetTask()->GetType() != IUnitTask::Type::PLAYER) {
+		if (unit->GetTask()->GetType() != IUnitTask::Type::EXTERNAL) {
 			return false;
 		}
 		unit->GetTask()->RemoveAssignee(unit);
 	} else {
-		if (unit->GetTask()->GetType() == IUnitTask::Type::PLAYER) {
+		if (unit->GetTask()->GetType() == IUnitTask::Type::EXTERNAL) {
 			return false;
 		}
-		unit->GetTask()->GetManager()->AssignPlayerTask(unit);
+		unit->GetTask()->GetManager()->AssignExternalTask(unit);
 	}
 	return true;
 }
@@ -1745,7 +1745,7 @@ void CCircuitAI::UpdateActions()
 			actionUnits.pop_back();
 			DeleteTeamUnit(unit);
 		} else {
-			if (unit->GetTask()->GetType() != IUnitTask::Type::PLAYER) {
+			if (unit->GetTask()->GetType() != IUnitTask::Type::EXTERNAL) {
 				unit->Update(this);
 				--n;
 			}
