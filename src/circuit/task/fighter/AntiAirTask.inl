@@ -1,100 +1,24 @@
 /*
- * AntiAirTask.cpp
+ * AntiAirTask.inl
  *
  *  Created on: Jan 6, 2016
  *      Author: rlcevg
  */
 
-#include "task/fighter/AntiAirTask.h"
-#include "map/ThreatMap.h"
-#include "module/MilitaryManager.h"
-#include "setup/SetupManager.h"
-#include "terrain/TerrainManager.h"
-#include "terrain/path/PathFinder.h"
-#include "terrain/path/QueryPathSingle.h"
-#include "terrain/path/QueryPathMulti.h"
-#include "unit/action/FightAction.h"
-#include "unit/action/MoveAction.h"
-#include "unit/enemy/EnemyUnit.h"
-#include "unit/CircuitUnit.h"
-#include "CircuitAI.h"
-#include "util/Utils.h"
+// The anti-air role of CAttackTask, included into AttackTask.cpp.
 
-#include "spring/SpringMap.h"
-
-#include "AISCommands.h"
-
-namespace circuit {
-
-using namespace springai;
-using namespace terrain;
-
-CAntiAirTask::CAntiAirTask(ITaskModule* mgr, float powerMod)
-		: ISquadTask(mgr, FightType::AA, powerMod)
-{
-	CCircuitAI* circuit = manager->GetCircuit();
-	float x = rand() % circuit->GetTerrainManager()->GetTerrainWidth();
-	float z = rand() % circuit->GetTerrainManager()->GetTerrainHeight();
-	position = AIFloat3(x, circuit->GetMap()->GetElevationAt(x, z), z);
-}
-
-CAntiAirTask::~CAntiAirTask()
-{
-}
-
-bool CAntiAirTask::CanAssignTo(CCircuitUnit* unit) const
+bool CAttackTask::CanAssignToAntiAir(CCircuitUnit* unit) const
 {
 	if (!unit->GetCircuitDef()->IsRoleAA() ||
 		(unit->GetCircuitDef() != leader->GetCircuitDef()))
 	{
 		return false;
 	}
-	const int frame = manager->GetCircuit()->GetLastFrame();
-	if (leader->GetPos(frame).SqDistance2D(unit->GetPos(frame)) > SQUARE(1000.f)) {
-		return false;
-	}
-	return true;
+	return IsNearLeader(unit);
 }
 
-void CAntiAirTask::AssignTo(CCircuitUnit* unit)
+void CAttackTask::UpdateAntiAir()
 {
-	ISquadTask::AssignTo(unit);
-
-	int squareSize = manager->GetCircuit()->GetPathfinder()->GetSquareSize();
-	CCircuitDef* cdef = unit->GetCircuitDef();
-	ITravelAction* travelAction;
-	if (cdef->IsAttrSiege()) {
-		travelAction = new CFightAction(unit, squareSize);
-	} else {
-		travelAction = new CMoveAction(unit, squareSize);
-	}
-	unit->PushTravelAct(travelAction);
-	travelAction->StateWait();
-	unit->SetAllowedToJump(cdef->IsAbleToJump() && cdef->IsAttrJump());
-}
-
-void CAntiAirTask::RemoveAssignee(CCircuitUnit* unit)
-{
-	ISquadTask::RemoveAssignee(unit);
-	if (leader == nullptr) {
-		manager->AbortTask(this);
-	}
-}
-
-void CAntiAirTask::Start(CCircuitUnit* unit)
-{
-	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
-		return;
-	}
-	if (!pPath->posPath.empty()) {
-		unit->GetTravelAct()->SetPath(pPath);
-	}
-}
-
-void CAntiAirTask::Update()
-{
-	++updCount;
-
 	/*
 	 * Check safety
 	 */
@@ -104,11 +28,11 @@ void CAntiAirTask::Update()
 	if (State::DISENGAGE == state) {
 		if (updCount % 32 == 1) {
 			const float maxDist = std::max<float>(lowestRange, circuit->GetPathfinder()->GetSquareSize());
-			if (position.SqDistance2D(leader->GetPos(frame)) < SQUARE(maxDist)) {
+			if (geom::is_in_range(position, leader->GetPos(frame), maxDist)) {
 				state = State::ROAM;
 			} else {
 				if (IsQueryReady(leader)) {
-					FallbackDisengage();
+					FallbackAntiAirDisengage();
 				}
 				return;
 			}
@@ -117,59 +41,19 @@ void CAntiAirTask::Update()
 		}
 	}
 
-	/*
-	 * Merge tasks if possible
-	 */
-	ISquadTask* task = GetMergeTask();
-	if (task != nullptr) {
-		task->Merge(this);
-		units.clear();
-		manager->AbortTask(this);
+	if (!UpdateSquad(2, true, NO_SPEED_LIMIT)) {
 		return;
-	}
-
-	/*
-	 * Regroup if required
-	 */
-	bool wasRegroup = (State::REGROUP == state);
-	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				TRY_UNIT(circuit, unit,
-					unit->CmdFightTo(groupPos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
-				)
-			}
-		}
-		return;
-	}
-
-	bool isExecute = (updCount % 4 == 2);
-	if (!isExecute) {
-		for (CCircuitUnit* unit : units) {
-			isExecute |= unit->IsForceUpdate(frame);
-		}
-		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
-				ActivePath();
-			}
-			return;
-		}
 	}
 
 	/*
 	 * Update target
 	 */
-	FindTarget();
+	FindAntiAirTarget();
 
 	const AIFloat3& startPos = leader->GetPos(frame);
 	state = State::ROAM;
 	if (GetTarget() != nullptr) {
-		const float sqRange = SQUARE(lowestRange);
-		if (position.SqDistance2D(startPos) < sqRange) {
+		if (geom::is_in_range(position, startPos, lowestRange)) {
 			state = State::ENGAGE;
 			Attack(frame);
 			return;
@@ -181,41 +65,30 @@ void CAntiAirTask::Update()
 	}
 
 	if (GetTarget() == nullptr) {
-		FallbackSafePos();
+		FallbackAntiAirSafePos();
 		return;
 	}
 
 	CPathFinder* pathfinder = circuit->GetPathfinder();
 	std::shared_ptr<IPathQuery> query = pathfinder->CreatePathSingleQuery(
 			leader, circuit->GetThreatMap(),
-			startPos, position, pathfinder->GetSquareSize(), GetHitTest());
+			startPos, position, pathfinder->GetSquareSize(), GetAntiAirHitTest());
 	pathQueries[leader] = query;
 
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
-		this->ApplyTargetPath(static_cast<const CQueryPathSingle*>(query));
+		this->ApplyAntiAirTargetPath(static_cast<const CQueryPathSingle*>(query));
 	});
 }
 
-void CAntiAirTask::OnUnitIdle(CCircuitUnit* unit)
+void CAttackTask::OnAntiAirIdle(CCircuitUnit* unit)
 {
-	ISquadTask::OnUnitIdle(unit);
-	if ((leader == nullptr) || (State::DISENGAGE == state)) {
+	if (State::DISENGAGE == state) {
 		return;
 	}
-
-	CCircuitAI* circuit = manager->GetCircuit();
-	const float maxDist = std::max<float>(lowestRange, circuit->GetPathfinder()->GetSquareSize());
-	if (position.SqDistance2D(leader->GetPos(circuit->GetLastFrame())) < SQUARE(maxDist)) {
-		CTerrainManager* terrainMgr = circuit->GetTerrainManager();
-		position = terrainMgr->GetRandomMovePosition(leader);
-	}
-
-	if (units.find(unit) != units.end()) {
-		Start(unit);  // NOTE: Not sure if it has effect
-	}
+	OnSquadIdle(unit);
 }
 
-void CAntiAirTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
+void CAttackTask::OnAntiAirDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 {
 	ISquadTask::OnUnitDamaged(unit, attacker);
 
@@ -241,11 +114,11 @@ void CAntiAirTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 	pathQueries[leader] = query;
 
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
-		this->ApplyDamagedPath(static_cast<const CQueryPathMulti*>(query));
+		this->ApplyAntiAirDamagedPath(static_cast<const CQueryPathMulti*>(query));
 	});
 }
 
-NSMicroPather::HitFunc CAntiAirTask::GetHitTest() const
+NSMicroPather::HitFunc CAttackTask::GetAntiAirHitTest() const
 {
 	CCircuitDef* cdef = leader->GetCircuitDef();
 	if (cdef->IsAbleToFly() || cdef->IsSurfer()) {
@@ -268,7 +141,7 @@ NSMicroPather::HitFunc CAntiAirTask::GetHitTest() const
 	};
 }
 
-void CAntiAirTask::FindTarget()
+void CAttackTask::FindAntiAirTarget()
 {
 	CCircuitAI* circuit = manager->GetCircuit();
 	CMap* map = circuit->GetMap();
@@ -338,7 +211,7 @@ void CAntiAirTask::FindTarget()
 	// Return: target, startPos=leader->pos, endPos=position
 }
 
-void CAntiAirTask::FallbackDisengage()
+void CAttackTask::FallbackAntiAirDisengage()
 {
 	CCircuitAI* circuit = manager->GetCircuit();
 	const AIFloat3& startPos = leader->GetPos(circuit->GetLastFrame());
@@ -350,11 +223,11 @@ void CAntiAirTask::FallbackDisengage()
 	pathQueries[leader] = query;
 
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
-		this->ApplyDisengagePath(static_cast<const CQueryPathSingle*>(query));
+		this->ApplyAntiAirDisengagePath(static_cast<const CQueryPathSingle*>(query));
 	});
 }
 
-void CAntiAirTask::ApplyDisengagePath(const CQueryPathSingle* query)
+void CAttackTask::ApplyAntiAirDisengagePath(const CQueryPathSingle* query)
 {
 	pPath = query->GetPathInfo();
 
@@ -376,23 +249,23 @@ void CAntiAirTask::ApplyDisengagePath(const CQueryPathSingle* query)
 	state = State::ROAM;
 }
 
-void CAntiAirTask::ApplyTargetPath(const CQueryPathSingle* query)
+void CAttackTask::ApplyAntiAirTargetPath(const CQueryPathSingle* query)
 {
 	pPath = query->GetPathInfo();
 
 	if (!pPath->posPath.empty()) {
 		ActivePath();
 	} else {
-		Fallback();
+		FallbackAntiAir();
 	}
 }
 
-void CAntiAirTask::FallbackSafePos()
+void CAttackTask::FallbackAntiAirSafePos()
 {
 	CCircuitAI* circuit = manager->GetCircuit();
 	circuit->GetMilitaryManager()->FillSafePos(leader, urgentPositions);
 	if (urgentPositions.empty()) {
-		FallbackCommPos();
+		FallbackAntiAirCommPos();
 		return;
 	}
 
@@ -406,11 +279,11 @@ void CAntiAirTask::FallbackSafePos()
 	pathQueries[leader] = query;
 
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
-		this->ApplySafePos(static_cast<const CQueryPathMulti*>(query));
+		this->ApplyAntiAirSafePos(static_cast<const CQueryPathMulti*>(query));
 	});
 }
 
-void CAntiAirTask::ApplySafePos(const CQueryPathMulti* query)
+void CAttackTask::ApplyAntiAirSafePos(const CQueryPathMulti* query)
 {
 	pPath = query->GetPathInfo();
 
@@ -418,11 +291,11 @@ void CAntiAirTask::ApplySafePos(const CQueryPathMulti* query)
 		position = pPath->posPath.back();
 		ActivePath();
 	} else {
-		FallbackCommPos();
+		FallbackAntiAirCommPos();
 	}
 }
 
-void CAntiAirTask::FallbackCommPos()
+void CAttackTask::FallbackAntiAirCommPos()
 {
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
@@ -438,10 +311,10 @@ void CAntiAirTask::FallbackCommPos()
 		return;
 	}
 
-	Fallback();
+	FallbackAntiAir();
 }
 
-void CAntiAirTask::Fallback()
+void CAttackTask::FallbackAntiAir()
 {
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
@@ -453,7 +326,7 @@ void CAntiAirTask::Fallback()
 	}
 }
 
-void CAntiAirTask::ApplyDamagedPath(const CQueryPathMulti* query)
+void CAttackTask::ApplyAntiAirDamagedPath(const CQueryPathMulti* query)
 {
 	pPath = query->GetPathInfo();
 
@@ -463,8 +336,6 @@ void CAntiAirTask::ApplyDamagedPath(const CQueryPathMulti* query)
 		state = State::DISENGAGE;
 	} else {
 		position = manager->GetCircuit()->GetSetupManager()->GetBasePos();
-		Fallback();
+		FallbackAntiAir();
 	}
 }
-
-} // namespace circuit

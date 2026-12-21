@@ -22,6 +22,7 @@
 #include "CircuitAI.h"
 #include "util/Utils.h"
 
+#include "spring/SpringCallback.h"
 #include "spring/SpringMap.h"
 
 #include "AISCommands.h"
@@ -31,11 +32,18 @@ namespace circuit {
 using namespace springai;
 using namespace terrain;
 
-CAttackTask::CAttackTask(ITaskModule* mgr, float minPower, float powerMod)
-		: ISquadTask(mgr, FightType::ATTACK, powerMod)
+CAttackTask::CAttackTask(ITaskModule* mgr, FightType type, float minPower, float powerMod)
+		: ISquadTask(mgr, type, powerMod)
 		, minPower(minPower)
 {
 	CCircuitAI* circuit = manager->GetCircuit();
+	if (type == FightType::ARTY) {
+		position = circuit->GetSetupManager()->GetBasePos();
+		return;
+	}
+	if (type == FightType::BOMB) {
+		return;
+	}
 	float x = rand() % circuit->GetTerrainManager()->GetTerrainWidth();
 	float z = rand() % circuit->GetTerrainManager()->GetTerrainHeight();
 	position = AIFloat3(x, circuit->GetMap()->GetElevationAt(x, z), z);
@@ -46,6 +54,16 @@ CAttackTask::~CAttackTask()
 }
 
 bool CAttackTask::CanAssignTo(CCircuitUnit* unit) const
+{
+	switch (GetFightType()) {
+		case FightType::BOMB: return CanAssignToBomber(unit);
+		case FightType::AA:   return CanAssignToAntiAir(unit);
+		case FightType::ARTY: return CanAssignToArtillery(unit);
+		default:              return CanAssignToAttack(unit);
+	}
+}
+
+bool CAttackTask::CanAssignToAttack(CCircuitUnit* unit) const
 {
 	assert(leader != nullptr);
 
@@ -58,8 +76,7 @@ bool CAttackTask::CanAssignTo(CCircuitUnit* unit) const
 		return false;
 	}
 
-	const int frame = manager->GetCircuit()->GetLastFrame();
-	if (leader->GetPos(frame).SqDistance2D(unit->GetPos(frame)) > SQUARE(1000.f)) {
+	if (!IsNearLeader(unit)) {
 		return false;
 	}
 	if ((leader->GetCircuitDef()->IsAbleToFly() && unit->GetCircuitDef()->IsAbleToFly())
@@ -74,14 +91,24 @@ bool CAttackTask::CanAssignTo(CCircuitUnit* unit) const
 	return false;
 }
 
+bool CAttackTask::IsNearLeader(CCircuitUnit* unit) const
+{
+	const int frame = manager->GetCircuit()->GetLastFrame();
+	return geom::is_in_range(leader->GetPos(frame), unit->GetPos(frame), 1000.f);
+}
+
 void CAttackTask::AssignTo(CCircuitUnit* unit)
 {
 	ISquadTask::AssignTo(unit);
 	CCircuitDef* cdef = unit->GetCircuitDef();
-	highestRange = std::max(highestRange, cdef->GetLosRadius());
-
-	if (cdef->IsRoleSupport()) {
-		unit->PushBack(new CSupportAction(unit));
+	switch (GetFightType()) {
+		case FightType::ATTACK: {
+			OnAttackAssigned(unit);
+		} break;
+		case FightType::ARTY: {
+			OnArtilleryAssigned(unit);
+		} break;
+		default: break;
 	}
 
 	int squareSize = manager->GetCircuit()->GetPathfinder()->GetSquareSize();
@@ -99,20 +126,33 @@ void CAttackTask::AssignTo(CCircuitUnit* unit)
 void CAttackTask::RemoveAssignee(CCircuitUnit* unit)
 {
 	ISquadTask::RemoveAssignee(unit);
-	if ((attackPower < minPower) || (leader == nullptr)) {
-		manager->AbortTask(this);
-	} else {
-		highestRange = std::max(highestRange, leader->GetCircuitDef()->GetLosRadius());
+	switch (GetFightType()) {
+		case FightType::ATTACK: {
+			OnAttackRemoved();
+		} break;
+		case FightType::ARTY: {
+			OnArtilleryRemoved(unit);
+		} break;
+		default: {
+			if (units.empty()) {
+				manager->AbortTask(this);
+			}
+		} break;
 	}
 }
 
 void CAttackTask::Start(CCircuitUnit* unit)
 {
+	if (GetFightType() == FightType::ARTY) {
+		ExecuteArtillery(unit);
+		return;
+	}
 	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
-		unit->GetTravelAct()->SetPath(pPath, isSameSpeed ? lowestSpeed : NO_SPEED_LIMIT);
+		const bool isAttackSameSpeed = (GetFightType() == FightType::ATTACK) && isSameSpeed;
+		unit->GetTravelAct()->SetPath(pPath, isAttackSameSpeed ? lowestSpeed : NO_SPEED_LIMIT);
 	}
 }
 
@@ -120,6 +160,25 @@ void CAttackTask::Update()
 {
 	++updCount;
 
+	switch (GetFightType()) {
+		case FightType::BOMB: {
+			UpdateBomber();
+		} break;
+		case FightType::AA: {
+			UpdateAntiAir();
+		} break;
+		case FightType::ARTY: {
+			UpdateArtillery();
+		} break;
+		default: {
+			UpdateAttack();
+		} break;
+	}
+}
+
+// Merges and regroups the squad. Returns true on the updates when it looks for a target.
+bool CAttackTask::UpdateSquad(int executePhase, bool isFightRegroup, float pathSpeed)
+{
 	/*
 	 * Merge tasks if possible
 	 */
@@ -129,7 +188,7 @@ void CAttackTask::Update()
 		units.clear();
 		// TODO: Deal with cowards?
 		manager->AbortTask(this);
-		return;
+		return false;
 	}
 
 	/*
@@ -143,40 +202,57 @@ void CAttackTask::Update()
 			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
 			for (CCircuitUnit* unit : units) {
 				unit->GetTravelAct()->StateWait();
-				unit->Gather(groupPos, frame);
+				if (isFightRegroup) {
+					TRY_UNIT(circuit, unit,
+						unit->CmdFightTo(groupPos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
+					)
+				} else {
+					unit->Gather(groupPos, frame);
+				}
 			}
 		}
-		return;
+		return false;
 	}
 
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
-	bool isExecute = (updCount % 4 == 2);
+	bool isExecute = (updCount % 4 == executePhase);
 	if (!isExecute) {
 		for (CCircuitUnit* unit : units) {
 			isExecute |= unit->IsForceUpdate(frame);
 		}
 		if (!isExecute) {
 			if (wasRegroup && !pPath->posPath.empty()) {
-				ActivePath(lowestSpeed);
+				ActivePath(pathSpeed);
 			}
-			return;
+			return false;
 		}
-	} else {
+	}
+	return true;
+}
+
+void CAttackTask::UpdateAttack()
+{
+	if (!UpdateSquad(2, false, lowestSpeed)) {
+		return;
+	}
+	if (updCount % 4 == 2) {
 		ISquadTask::Update();
 		if (leader == nullptr) {  // task aborted
 			return;
 		}
 	}
 
+	CCircuitAI* circuit = manager->GetCircuit();
+	const int frame = circuit->GetLastFrame();
 	const AIFloat3& startPos = leader->GetPos(frame);
 	if (isScripted) {
-		FindTargetScripted();
+		FindAttackTargetScripted();
 		if (GetTarget() == nullptr) {
-			FindTarget();
+			FindAttackTarget();
 		}
 	} else {
-		FindTarget();
+		FindAttackTarget();
 	}
 
 	state = State::ROAM;
@@ -215,14 +291,29 @@ void CAttackTask::Update()
 	pathQueries[leader] = query;
 
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
-		this->ApplyTargetPath(static_cast<const CQueryPathSingle*>(query));
+		this->ApplyAttackTargetPath(static_cast<const CQueryPathSingle*>(query));
 	});
 }
 
 void CAttackTask::OnUnitIdle(CCircuitUnit* unit)
 {
 	ISquadTask::OnUnitIdle(unit);
-	if (units.empty()) {
+	switch (GetFightType()) {
+		case FightType::AA: {
+			OnAntiAirIdle(unit);
+		} break;
+		case FightType::ARTY: {
+			OnArtilleryIdle(unit);
+		} break;
+		default: {
+			OnSquadIdle(unit);
+		} break;
+	}
+}
+
+void CAttackTask::OnSquadIdle(CCircuitUnit* unit)
+{
+	if (leader == nullptr) {
 		return;
 	}
 
@@ -238,7 +329,46 @@ void CAttackTask::OnUnitIdle(CCircuitUnit* unit)
 	}
 }
 
-void CAttackTask::FindTarget()
+void CAttackTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
+{
+	switch (GetFightType()) {
+		case FightType::BOMB: {
+			OnBomberDamaged(unit, attacker);
+		} break;
+		case FightType::AA: {
+			OnAntiAirDamaged(unit, attacker);
+		} break;
+		default: {
+			ISquadTask::OnUnitDamaged(unit, attacker);
+		} break;
+	}
+}
+
+CCircuitUnit* CAttackTask::GetLeader() const
+{
+	return (GetFightType() == FightType::ARTY) ? IFighterTask::GetLeader() : ISquadTask::GetLeader();
+}
+
+void CAttackTask::OnAttackAssigned(CCircuitUnit* unit)
+{
+	CCircuitDef* cdef = unit->GetCircuitDef();
+	highestRange = std::max(highestRange, cdef->GetLosRadius());
+
+	if (cdef->IsRoleSupport()) {
+		unit->PushBack(new CSupportAction(unit));
+	}
+}
+
+void CAttackTask::OnAttackRemoved()
+{
+	if ((attackPower < minPower) || (leader == nullptr)) {
+		manager->AbortTask(this);
+	} else {
+		highestRange = std::max(highestRange, leader->GetCircuitDef()->GetLosRadius());
+	}
+}
+
+void CAttackTask::FindAttackTarget()
 {
 	CCircuitAI* circuit = manager->GetCircuit();
 	CMap* map = circuit->GetMap();
@@ -335,7 +465,7 @@ void CAttackTask::FindTarget()
 	// Return: target, startPos=leader->pos, endPos=position
 }
 
-void CAttackTask::FindTargetScripted()
+void CAttackTask::FindAttackTargetScripted()
 {
 	CCircuitAI* circuit = manager->GetCircuit();
 	CMap* map = circuit->GetMap();
@@ -413,7 +543,7 @@ void CAttackTask::FindTargetScripted()
 	// Return: target, startPos=leader->pos, endPos=position
 }
 
-void CAttackTask::ApplyTargetPath(const CQueryPathSingle* query)
+void CAttackTask::ApplyAttackTargetPath(const CQueryPathSingle* query)
 {
 	pPath = query->GetPathInfo();
 
@@ -488,12 +618,14 @@ void CAttackTask::ApplyBasePos(const CQueryPathSingle* query)
 		if (pPath->path.size() > 2) {
 			ActivePath();
 		}
+	} else if (GetFightType() == FightType::BOMB) {
+		FallbackBomber();
 	} else {
-		Fallback();
+		FallbackAttack();
 	}
 }
 
-void CAttackTask::Fallback()
+void CAttackTask::FallbackAttack()
 {
 	// should never happen
 	CCircuitAI* circuit = manager->GetCircuit();
@@ -507,5 +639,9 @@ void CAttackTask::Fallback()
 		)
 	}
 }
+
+#include "task/fighter/BombTask.inl"
+#include "task/fighter/AntiAirTask.inl"
+#include "task/fighter/ArtilleryTask.inl"
 
 } // namespace circuit

@@ -1,164 +1,35 @@
 /*
- * BombTask.cpp
+ * BombTask.inl
  *
  *  Created on: Jan 6, 2016
  *      Author: rlcevg
  */
 
-#include "task/fighter/BombTask.h"
-#include "map/ThreatMap.h"
-#include "module/MilitaryManager.h"
-#include "setup/SetupManager.h"
-#include "terrain/TerrainManager.h"
-#include "terrain/path/PathFinder.h"
-#include "terrain/path/QueryPathSingle.h"
-#include "unit/action/FightAction.h"
-#include "unit/action/MoveAction.h"
-#include "unit/enemy/EnemyUnit.h"
-#include "unit/CircuitUnit.h"
-#include "CircuitAI.h"
-#include "util/Utils.h"
+// The bomber role of CAttackTask, included into AttackTask.cpp.
 
-#include "spring/SpringCallback.h"
-#include "spring/SpringMap.h"
-
-#include "AISCommands.h"
-
-namespace circuit {
-
-using namespace springai;
-
-CBombTask::CBombTask(ITaskModule* mgr, float powerMod)
-		: ISquadTask(mgr, FightType::BOMB, powerMod)
-{
-}
-
-CBombTask::~CBombTask()
-{
-}
-
-bool CBombTask::CanAssignTo(CCircuitUnit* unit) const
+bool CAttackTask::CanAssignToBomber(CCircuitUnit* unit) const
 {
 	if (!unit->GetCircuitDef()->IsRoleBomber() ||
 		(unit->GetCircuitDef() != leader->GetCircuitDef()))
 	{
 		return false;
 	}
-	const int frame = manager->GetCircuit()->GetLastFrame();
-	if (leader->GetPos(frame).SqDistance2D(unit->GetPos(frame)) > SQUARE(1000.f)) {
-		return false;
-	}
-	return true;
+	return IsNearLeader(unit);
 }
 
-void CBombTask::AssignTo(CCircuitUnit* unit)
+void CAttackTask::UpdateBomber()
 {
-	ISquadTask::AssignTo(unit);
-
-	int squareSize = manager->GetCircuit()->GetPathfinder()->GetSquareSize();
-	CCircuitDef* cdef = unit->GetCircuitDef();
-	ITravelAction* travelAction;
-	if (cdef->IsAttrSiege()) {
-		travelAction = new CFightAction(unit, squareSize);
-	} else {
-		travelAction = new CMoveAction(unit, squareSize);
-	}
-	unit->PushTravelAct(travelAction);
-	travelAction->StateWait();
-	unit->SetAllowedToJump(cdef->IsAbleToJump() && cdef->IsAttrJump());
-}
-
-void CBombTask::RemoveAssignee(CCircuitUnit* unit)
-{
-	ISquadTask::RemoveAssignee(unit);
-	if (units.empty()) {
-		manager->AbortTask(this);
-	}
-}
-
-void CBombTask::Start(CCircuitUnit* unit)
-{
-	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
+	if (!UpdateSquad(0, true, NO_SPEED_LIMIT)) {
 		return;
 	}
-	if (!pPath->posPath.empty()) {
-		unit->GetTravelAct()->SetPath(pPath);
-	}
-}
 
-void CBombTask::Update()
-{
-	++updCount;
-
-	/*
-	 * Check safety
-	 */
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
-
-	if (State::DISENGAGE == state) {
-		if (updCount % 32 == 1) {
-			const float maxDist = std::max<float>(lowestRange, circuit->GetPathfinder()->GetSquareSize());
-			if (position.SqDistance2D(leader->GetPos(frame)) < SQUARE(maxDist)) {
-				state = State::ROAM;
-			} else {
-				if (IsQueryReady(leader)) {
-					FallbackBasePos();
-				}
-				return;
-			}
-		} else {
-			return;
-		}
-	}
-
-	/*
-	 * Merge tasks if possible
-	 */
-	ISquadTask* task = GetMergeTask();
-	if (task != nullptr) {
-		task->Merge(this);
-		units.clear();
-		manager->AbortTask(this);
-		return;
-	}
-
-	/*
-	 * Regroup if required
-	 */
-	bool wasRegroup = (State::REGROUP == state);
-	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				TRY_UNIT(circuit, unit,
-					unit->CmdFightTo(groupPos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
-				)
-			}
-		}
-		return;
-	}
-
-	bool isExecute = (updCount % 4 == 0);
-	if (!isExecute) {
-		for (CCircuitUnit* unit : units) {
-			isExecute |= unit->IsForceUpdate(frame);
-		}
-		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
-				ActivePath();
-			}
-			return;
-		}
-	}
 
 	/*
 	 * Update target
 	 */
-	FindTarget();
+	FindBomberTarget();
 
 	const AIFloat3& startPos = leader->GetPos(frame);
 	state = State::ROAM;
@@ -185,43 +56,24 @@ void CBombTask::Update()
 	pathQueries[leader] = query;
 
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
-		this->ApplyTargetPath(static_cast<const CQueryPathSingle*>(query));
+		this->ApplyBomberTargetPath(static_cast<const CQueryPathSingle*>(query));
 	});
 }
 
-void CBombTask::OnUnitIdle(CCircuitUnit* unit)
-{
-	ISquadTask::OnUnitIdle(unit);
-	if (units.empty()) {
-		return;
-	}
-
-	CCircuitAI* circuit = manager->GetCircuit();
-	const float maxDist = std::max<float>(lowestRange, circuit->GetPathfinder()->GetSquareSize());
-	if (position.SqDistance2D(leader->GetPos(circuit->GetLastFrame())) < SQUARE(maxDist)) {
-		CTerrainManager* terrainMgr = circuit->GetTerrainManager();
-		position = terrainMgr->GetRandomMovePosition(leader);
-	}
-
-	if (units.find(unit) != units.end()) {
-		Start(unit);  // NOTE: Not sure if it has effect
-	}
-}
-
-void CBombTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
+void CAttackTask::OnBomberDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 {
 	// Do not retreat if bomber is close to target
 	if (GetTarget() == nullptr) {
 		ISquadTask::OnUnitDamaged(unit, attacker);
 	} else {
 		const AIFloat3& pos = unit->GetPos(manager->GetCircuit()->GetLastFrame());
-		if (pos.SqDistance2D(GetTarget()->GetPos()) > SQUARE(unit->GetCircuitDef()->GetLosRadius())) {
+		if (!geom::is_in_range(pos, GetTarget()->GetPos(), unit->GetCircuitDef()->GetLosRadius())) {
 			ISquadTask::OnUnitDamaged(unit, attacker);
 		}
 	}
 }
 
-void CBombTask::FindTarget()
+void CAttackTask::FindBomberTarget()
 {
 	// TODO: 1) Bombers should constantly harass undefended targets and not suicide.
 	//       2) Fat target getting close to base should gain priority and be attacked by group if high AA threat.
@@ -335,7 +187,7 @@ void CBombTask::FindTarget()
 	// Return: target, startPos=leader->pos, endPos=position
 }
 
-void CBombTask::ApplyTargetPath(const CQueryPathSingle* query)
+void CAttackTask::ApplyBomberTargetPath(const CQueryPathSingle* query)
 {
 	pPath = query->GetPathInfo();
 
@@ -346,40 +198,7 @@ void CBombTask::ApplyTargetPath(const CQueryPathSingle* query)
 	}
 }
 
-void CBombTask::FallbackBasePos()
-{
-	CCircuitAI* circuit = manager->GetCircuit();
-	CSetupManager* setupMgr = circuit->GetSetupManager();
-
-	const AIFloat3& startPos = leader->GetPos(circuit->GetLastFrame());
-	const AIFloat3& endPos = setupMgr->GetBasePos();
-	const float pathRange = DEFAULT_SLACK * 4;
-
-	CPathFinder* pathfinder = circuit->GetPathfinder();
-	std::shared_ptr<IPathQuery> query = pathfinder->CreatePathSingleQuery(
-			leader, circuit->GetThreatMap(),
-			startPos, endPos, pathRange);
-	pathQueries[leader] = query;
-
-	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
-		this->ApplyBasePos(static_cast<const CQueryPathSingle*>(query));
-	});
-}
-
-void CBombTask::ApplyBasePos(const CQueryPathSingle* query)
-{
-	pPath = query->GetPathInfo();
-
-	if (!pPath->path.empty()) {
-		if (pPath->path.size() > 2) {
-			ActivePath();
-		}
-	} else {
-		Fallback();
-	}
-}
-
-void CBombTask::Fallback()
+void CAttackTask::FallbackBomber()
 {
 	// should never happen
 	CCircuitAI* circuit = manager->GetCircuit();
@@ -392,5 +211,3 @@ void CBombTask::Fallback()
 		)
 	}
 }
-
-} // namespace circuit
