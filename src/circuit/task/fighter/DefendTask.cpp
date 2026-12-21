@@ -16,7 +16,6 @@
 #include "terrain/path/QueryPathMulti.h"
 #include "unit/action/FightAction.h"
 #include "unit/action/MoveAction.h"
-#include "unit/action/RouteAction.h"
 #include "unit/action/SupportAction.h"
 #include "unit/enemy/EnemyUnit.h"
 #include "unit/CircuitUnit.h"
@@ -79,10 +78,6 @@ void CDefendTask::AssignTo(CCircuitUnit* unit)
 void CDefendTask::RemoveAssignee(CCircuitUnit* unit)
 {
 	ISquadTask::RemoveAssignee(unit);
-	// keep the route group in sync: a leaving member must not block the others.
-	// NOTE: "arrived" is kept as-is; a stale signal only releases earlier,
-	// and the remaining members re-check on their next update at the point
-	routeSync.group.erase(unit);
 	if (leader == nullptr) {
 		manager->AbortTask(this);
 	}
@@ -129,14 +124,12 @@ void CDefendTask::Update()
 	/*
 	 * Merge tasks if possible
 	 */
-	if (!isRouteScripted) {  // scripted route: merged units would never signal arrival
-		ISquadTask* task = GetMergeTask();
-		if (task != nullptr) {
-			task->Merge(this);
-			units.clear();
-			manager->AbortTask(this);
-			return;
-		}
+	ISquadTask* task = GetMergeTask();
+	if (task != nullptr) {
+		task->Merge(this);
+		units.clear();
+		manager->AbortTask(this);
+		return;
 	}
 
 	/*
@@ -192,10 +185,6 @@ void CDefendTask::Update()
 		}
 	}
 
-	if (isRouteScripted) {
-		return;
-	}
-
 	if (!IsQueryReady(leader)) {
 		return;
 	}
@@ -223,7 +212,7 @@ void CDefendTask::Update()
 	});
 }
 
-void CDefendTask::OnTravelPoint(CCircuitUnit* unit)
+void CDefendTask::OnTravelEnd(CCircuitUnit* unit)
 {
 	if (unit == leader) {
 		static_cast<CMilitaryManager*>(manager)->PointReached(this);
@@ -234,41 +223,6 @@ void CDefendTask::SetTargetPos(const AIFloat3& pos)
 {
 	targetPos = pos;
 	position = pos;
-}
-
-void CDefendTask::SetRoute(const std::vector<AIFloat3>&& waypoints, bool isLoop)
-{
-	isRouteScripted = !waypoints.empty();
-	if (!isRouteScripted) {
-		return;
-	}
-	CPathFinder* pathfinder = manager->GetCircuit()->GetPathfinder();
-	pPath = std::make_shared<CPathInfo>();
-	for (const AIFloat3& pos : waypoints) {
-		pPath->PushPos(pos, pathfinder);
-	}
-	// NOTE: units at a control point signal arrival; the whole group
-	// proceeds only after every member has signalled (routeSync)
-	routeSync.group.insert(units.begin(), units.end());
-	routeSync.arrived = 0;
-	routeSync.round = 0;
-
-	CRouteAction* routeAct = new CRouteAction(leader, isLoop, SQUARE_SIZE * 32);
-	routeAct->SetPath(pPath, lowestSpeed);
-	routeAct->SetGroupSync(&routeSync);
-	int pathIndex = routeAct->InitPathIterator();
-	leader->ReplaceTravelAct(routeAct);
-
-	for (CCircuitUnit* unit : units) {
-		if (unit == leader) {
-			continue;
-		}
-		routeAct = new CRouteAction(unit, isLoop, SQUARE_SIZE * 32);
-		routeAct->SetPath(pPath, lowestSpeed);
-		routeAct->SetGroupSync(&routeSync);
-		routeAct->InitPathIterator(pathIndex);
-		unit->ReplaceTravelAct(routeAct);
-	}
 }
 
 void CDefendTask::Merge(ISquadTask* task)

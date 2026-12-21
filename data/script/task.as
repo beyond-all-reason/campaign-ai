@@ -53,6 +53,7 @@ enum FightType {
 	AH,
 	SUPPORT,
 	SUPER,
+	PATROL,
 	_SIZE_
 }
 
@@ -302,6 +303,17 @@ SFightTask Defend(Task::FightType promote, float power, Task::FightType check = 
 	ti.check = check; // default is NONE
 	ti.promote = promote;
 	ti.power = power;
+	return ti;
+}
+
+SFightTask Patrol(float power)
+{
+	SFightTask ti;
+	ti.type = Task::FightType::PATROL;
+	ti.check = Task::FightType::_SIZE_;
+	ti.promote = Task::FightType::PATROL;
+	ti.power = power;
+	ti.vipId = -1;
 	return ti;
 }
 

@@ -23,6 +23,7 @@
 #include "task/fighter/RallyTask.h"
 #include "task/fighter/GuardTask.h"
 #include "task/fighter/DefendTask.h"
+#include "task/fighter/PatrolTask.h"
 #include "task/fighter/ScoutTask.h"
 #include "task/fighter/RaidTask.h"
 #include "task/fighter/AttackTask.h"
@@ -664,6 +665,10 @@ IFighterTask* CMilitaryManager::Enqueue(const TaskF::SFightTask& ti)
 		} break;
 		case IFighterTask::FightType::SUPER: {
 			task = new CSuperTask(this);
+		} break;
+		case IFighterTask::FightType::PATROL: {
+			const AIFloat3& pos = circuit->GetSetupManager()->GetBasePos();
+			task = new CPatrolTask(this, pos, ti.power, 1.0f);
 		} break;
 	}
 

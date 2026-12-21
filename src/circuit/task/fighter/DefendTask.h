@@ -9,7 +9,6 @@
 #define SRC_CIRCUIT_TASK_FIGHTER_DEFENDTASK_H_
 
 #include "task/fighter/SquadTask.h"
-#include "unit/action/RouteAction.h"
 
 namespace circuit {
 
@@ -30,11 +29,10 @@ public:
 	virtual void Start(CCircuitUnit* unit) override;
 	virtual void Update() override;
 
-	virtual void OnTravelPoint(CCircuitUnit* unit) override;
+	virtual void OnTravelEnd(CCircuitUnit* unit) override;
 
 	// Script API
 	virtual void SetTargetPos(const springai::AIFloat3& pos) override;
-	void SetRoute(const std::vector<springai::AIFloat3>&& waypoints, bool isLoop);
 
 	void SetMaxPower(float power) { maxPower = power * powerMod; }
 //	void SetWantedTarget(CEnemyInfo* enemy) { SetTarget(enemy); }
@@ -63,9 +61,6 @@ private:
 	springai::AIFloat3 foundPos;  // result of FindTarget
 	springai::AIFloat3 targetAnchor;
 	float targetAnchorRange = -1.f;
-
-	bool isRouteScripted = false;
-	CRouteAction::GroupSync routeSync;  // arrival signals for the scripted route
 };
 
 } // namespace circuit

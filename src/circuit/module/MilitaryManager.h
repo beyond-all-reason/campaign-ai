@@ -60,6 +60,16 @@ namespace TaskF {
 		ti.power = power;
 		return ti;
 	}
+	static inline SFightTask Patrol(float power)
+	{
+		SFightTask ti;
+		ti.type = IFighterTask::FightType::PATROL;
+		ti.check = IFighterTask::FightType::_SIZE_;
+		ti.promote = IFighterTask::FightType::PATROL;
+		ti.power = power;
+		ti.vipId = -1;
+		return ti;
+	}
 } // namespace TaskF
 
 class CMilitaryManager final: public ITaskModule {

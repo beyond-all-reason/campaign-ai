@@ -51,14 +51,16 @@ void CRouteAction::NotifyGroupArrived()
 	}
 	// Signal arrival for the current point; once per owner per round.
 	// NOTE: an owner may signal for round R only after it travelled for R
-	// (releasedRound == R-1, or R == 0 at the start). This stops a straggler
+	// (released == R-1, or R == 0 at the start). This stops a straggler
 	// lingering near an already-passed point from re-signalling and completing
 	// the round prematurely — which would let only the fast member advance.
+	// NOTE: per-owner round state lives in the task-owned groupSync.
+	CCircuitUnit* unit = static_cast<CCircuitUnit*>(ownerList);
 	const int round = groupSync->round;
-	const bool travelled = (releasedRound == round - 1) || (round == 0);
-	if (travelled && (signaledRound < round)) {
+	const bool travelled = (groupSync->GetReleased(unit) == round - 1) || (round == 0);
+	if (travelled && (groupSync->GetSignaled(unit) < round)) {
 		++groupSync->arrived;
-		signaledRound = round;
+		groupSync->SetSignaled(unit, round);
 	}
 	// NOTE: release check runs every call, not only on signal — a member may
 	// die or leave the task after this unit signalled, shrinking the group
@@ -73,7 +75,8 @@ bool CRouteAction::IsGroupGathered() const
 {
 	// released once the whole living group has signalled for this round
 	// (arrived drained to 0 and round advanced past this owner's signal)
-	return (groupSync == nullptr) || ((signaledRound == groupSync->round - 1) &&
+	CCircuitUnit* unit = static_cast<CCircuitUnit*>(ownerList);
+	return (groupSync == nullptr) || ((groupSync->GetSignaled(unit) == groupSync->round - 1) &&
 		(groupSync->arrived == 0));
 }
 
@@ -81,11 +84,11 @@ void CRouteAction::ConsumeRelease()
 {
 	// called by the owner right after it advances past the released point;
 	// records that this owner travelled for the current (next) round
+	CCircuitUnit* unit = static_cast<CCircuitUnit*>(ownerList);
 	if (groupSync != nullptr) {
-		releasedRound = groupSync->round - 1;
+		groupSync->SetReleased(unit, groupSync->round - 1);
 	}
 
-	CCircuitUnit* unit = static_cast<CCircuitUnit*>(ownerList);
 	unit->GetTask()->OnTravelPoint(unit);
 }
 
@@ -106,12 +109,13 @@ void CRouteAction::Update(CCircuitAI* circuit)
 				return;  // hold at the control point until all members signal
 			}
 			++pathIterator;
-			ConsumeRelease();  // this owner passed the point; may signal next round
+			// this owner passed the point; may signal next round
+			ConsumeRelease();  // emits IUnitTask::OnTravelPoint
 		} else {
 			if (isLoop) {
 				pathIterator = 0;
 			} else {
-				StateFinish();
+				StateFinish();  // emits IUnitTask::OnTravelEnd
 				return;
 			}
 		}

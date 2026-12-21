@@ -15,6 +15,7 @@
 #include "terrain/TerrainManager.h"
 #include "task/builder/BuilderTask.h"
 #include "task/fighter/DefendTask.h"
+#include "task/fighter/PatrolTask.h"
 #include "task/static/RecruitTask.h"
 #include "task/static/SuperTask.h"
 #include "unit/CircuitUnit.h"
@@ -332,13 +333,13 @@ static std::vector<AIFloat3> ParseWaypoints(const CScriptArray* array)
 	return route;
 }
 
-static void CDefendTask_SetRoute(CDefendTask* task, const CScriptArray* array)
+static void CPatrolTask_SetRoute(CPatrolTask* task, const CScriptArray* array)
 {
 	std::vector<AIFloat3> route = ParseWaypoints(array);
 	task->SetRoute(std::move(route), false);
 }
 
-static void CDefendTask_SetPatrol(CDefendTask* task, const CScriptArray* array)
+static void CPatrolTask_SetPatrol(CPatrolTask* task, const CScriptArray* array)
 {
 	std::vector<AIFloat3> route = ParseWaypoints(array);
 	task->SetRoute(std::move(route), true);
@@ -997,7 +998,6 @@ void CInitScript::RegisterISquadTask(asIScriptEngine* engine, const char* cls)
 {
 	RegisterIFighterTask<T>(engine, cls);
 	RegisterCast<IFighterTask, T>(engine, "IFighterTask", cls);
-//	int r;
 }
 
 void CInitScript::RegisterCRecruitTask(asIScriptEngine* engine)
@@ -1011,16 +1011,21 @@ void CInitScript::RegisterCDefendTask(asIScriptEngine* engine)
 {
 	RegisterISquadTask<CDefendTask>(engine, "CDefendTask");
 	RegisterCast<ISquadTask, CDefendTask>(engine, "ISquadTask", "CDefendTask");
+}
+
+void CInitScript::RegisterCPatrolTask(asIScriptEngine* engine)
+{
+	RegisterISquadTask<CPatrolTask>(engine, "CPatrolTask");
+	RegisterCast<ISquadTask, CPatrolTask>(engine, "ISquadTask", "CPatrolTask");
 	int r;
-	r = engine->RegisterObjectMethod("CDefendTask", "void SetRoute(const array<AIFloat3>@+)", asFUNCTION(CDefendTask_SetRoute), asCALL_CDECL_OBJFIRST); ASSERT(r >= 0);
-	r = engine->RegisterObjectMethod("CDefendTask", "void SetPatrol(const array<AIFloat3>@+)", asFUNCTION(CDefendTask_SetPatrol), asCALL_CDECL_OBJFIRST); ASSERT(r >= 0);
+	r = engine->RegisterObjectMethod("CPatrolTask", "void SetRoute(const array<AIFloat3>@+)", asFUNCTION(CPatrolTask_SetRoute), asCALL_CDECL_OBJFIRST); ASSERT(r >= 0);
+	r = engine->RegisterObjectMethod("CPatrolTask", "void SetPatrol(const array<AIFloat3>@+)", asFUNCTION(CPatrolTask_SetPatrol), asCALL_CDECL_OBJFIRST); ASSERT(r >= 0);
 }
 
 void CInitScript::RegisterCSuperTask(asIScriptEngine* engine)
 {
 	RegisterIFighterTask<CSuperTask>(engine, "CSuperTask");
 	RegisterCast<IFighterTask, CSuperTask>(engine, "IFighterTask", "CSuperTask");
-//	int r;
 }
 
 void CInitScript::RegisterUnitTasks(asIScriptEngine* engine)
@@ -1031,6 +1036,7 @@ void CInitScript::RegisterUnitTasks(asIScriptEngine* engine)
 	RegisterIFighterTask<IFighterTask>(engine, "IFighterTask");
 	RegisterISquadTask<ISquadTask>(engine, "ISquadTask");
 	RegisterCDefendTask(engine);
+	RegisterCPatrolTask(engine);
 	RegisterCSuperTask(engine);
 }
 
