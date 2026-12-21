@@ -668,7 +668,7 @@ IFighterTask* CMilitaryManager::Enqueue(const TaskF::SFightTask& ti)
 		} break;
 		case IFighterTask::FightType::PATROL: {
 			const AIFloat3& pos = circuit->GetSetupManager()->GetBasePos();
-			task = new CPatrolTask(this, pos, ti.power, 1.0f);
+			task = new CPatrolTask(this, pos);
 		} break;
 	}
 

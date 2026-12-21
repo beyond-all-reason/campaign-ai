@@ -9,14 +9,12 @@
 #include "map/InfluenceMap.h"
 #include "map/ThreatMap.h"
 #include "module/MilitaryManager.h"
-#include "setup/SetupManager.h"
 #include "terrain/TerrainManager.h"
 #include "terrain/path/PathFinder.h"
 #include "terrain/path/QueryPathSingle.h"
 #include "terrain/path/QueryPathMulti.h"
 #include "unit/action/FightAction.h"
 #include "unit/action/MoveAction.h"
-#include "unit/action/RouteAction.h"
 #include "unit/action/SupportAction.h"
 #include "unit/enemy/EnemyUnit.h"
 #include "unit/CircuitUnit.h"
@@ -33,24 +31,17 @@ namespace circuit {
 using namespace springai;
 using namespace terrain;
 
-CPatrolTask::CPatrolTask(ITaskModule* mgr, const AIFloat3& position, float maxPower, float powerMod)
+CPatrolTask::CPatrolTask(ITaskModule* mgr, const AIFloat3& position)
 		: ISquadTask(mgr, FightType::PATROL, powerMod)
-		, check(FightType::_SIZE_)
-		, promote(FightType::_SIZE_)
-		, maxPower(maxPower * powerMod)
 		, foundPos(position)
 {
-	this->position = position;
+	SetTargetPos(position);
 	isRegroupAllowed = false;
+	isScripted = true;
 }
 
 CPatrolTask::~CPatrolTask()
 {
-}
-
-bool CPatrolTask::CanAssignTo(CCircuitUnit* unit) const
-{
-	return (attackPower < maxPower);
 }
 
 void CPatrolTask::AssignTo(CCircuitUnit* unit)
@@ -79,13 +70,12 @@ void CPatrolTask::AssignTo(CCircuitUnit* unit)
 void CPatrolTask::RemoveAssignee(CCircuitUnit* unit)
 {
 	ISquadTask::RemoveAssignee(unit);
-	// keep the route group in sync: a leaving member must not block the others.
-	// NOTE: "arrived" is kept as-is; a stale signal only releases earlier,
-	// and the remaining members re-check on their next update at the point
-	routeSync.group.erase(unit);
 	if (leader == nullptr) {
 		manager->AbortTask(this);
+		return;
 	}
+	routeSignaled.erase(unit);
+	CheckRouteSignaled();
 }
 
 void CPatrolTask::Update()
@@ -95,21 +85,6 @@ void CPatrolTask::Update()
 	}
 
 	++updCount;
-
-	/*
-	 * Merge tasks if possible
-	 */
-	// NOTE: a patrolling squad keeps its route; merging into another task
-	// would drop the route. A scripted route is never merged away.
-	if (!isScripted) {
-		ISquadTask* task = GetMergeTask();
-		if (task != nullptr) {
-			task->Merge(this);
-			units.clear();
-			manager->AbortTask(this);
-			return;
-		}
-	}
 
 	/*
 	 * Regroup if required
@@ -136,8 +111,10 @@ void CPatrolTask::Update()
 			isExecute |= unit->IsForceUpdate(frame);
 		}
 		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
-				ActivePath(lowestSpeed);
+			// NOTE: after REGROUP resume patrolling the active waypoint;
+			// route travel actions are plain CMoveAction per waypoint
+			if (wasRegroup && hasRoute) {
+				IssueMove();
 			}
 			return;
 		}
@@ -151,7 +128,7 @@ void CPatrolTask::Update()
 	/*
 	 * Update target
 	 */
-	const bool isTargetsFound = isScripted ? FindTargetVIP() : FindTarget();
+	const bool isTargetsFound = FindTargetVIP();
 
 	const AIFloat3& startPos = leader->GetPos(frame);
 	state = State::ROAM;
@@ -164,8 +141,20 @@ void CPatrolTask::Update()
 		}
 	}
 
-	// route is the main default behaviour: keep patrolling it
+	// route is the main default behaviour: keep patrolling it.
+	// Re-issue move commands if the travel action was interrupted by combat
+	// (or otherwise idled out) so the squad gets back on the route.
 	if (hasRoute) {
+		bool isWaited = false;
+		for (CCircuitUnit* unit : units) {
+			if (unit->GetTravelAct()->GetState() == IAction::State::WAIT) {
+				isWaited = true;
+				break;
+			}
+		}
+		if (isWaited) {
+			IssueMove();
+		}
 		return;
 	}
 
@@ -174,7 +163,7 @@ void CPatrolTask::Update()
 	}
 
 	if (!isTargetsFound) {  // enemyPositions.empty()
-		isScripted ? FallbackBasePos() : FallbackFrontPos();
+		FallbackBasePos();
 		return;
 	}
 
@@ -196,11 +185,20 @@ void CPatrolTask::Update()
 	});
 }
 
-void CPatrolTask::OnTravelPoint(CCircuitUnit* unit)
+void CPatrolTask::OnTravelEnd(CCircuitUnit* unit)
 {
+	if (!hasRoute || (leader == nullptr)) {
+		return;
+	}
 	if (unit == leader) {
 		static_cast<CMilitaryManager*>(manager)->PointReached(this);
 	}
+
+	// NOTE: this unit reached the active waypoint; signal arrival for the
+	// current route point. Signals are counted here; once the whole living
+	// group has signalled, advance to the next point for everyone.
+	routeSignaled[unit] = routePoint;
+	CheckRouteSignaled();
 }
 
 void CPatrolTask::SetTargetPos(const AIFloat3& pos)
@@ -217,48 +215,62 @@ void CPatrolTask::SetRoute(const std::vector<AIFloat3>&& waypoints, bool isLoop)
 	if (!hasRoute) {
 		return;
 	}
-	isScripted = true;  // a scripted route is never dropped for merging
 
-	// build the route path once; shared by all group actions
-	CPathFinder* pathfinder = manager->GetCircuit()->GetPathfinder();
-	pPath = std::make_shared<CPathInfo>();
-	for (const AIFloat3& pos : waypoints) {
-		pPath->PushPos(pos, pathfinder);
-	}
+	// (re)start the route from the first waypoint; moves are issued per-unit.
+	routePoint = 0;
+	routeSignaled.clear();
+	SetTargetPos(waypoints.front());
 
 	if (!units.empty()) {
-		ApplyRoute();
+		IssueMove();
 	}
 }
 
-void CPatrolTask::ApplyRoute()
+void CPatrolTask::CheckRouteSignaled()
 {
-	if (!hasRoute || (pPath == nullptr) || units.empty()) {
-		return;
+	if (routeSignaled.size() < units.size()) {
+		return;  // wait for the rest of the group
 	}
 
-	// NOTE: units at a control point signal arrival; the whole group
-	// proceeds only after every member has signalled (routeSync).
-	// Group waypoint synchronization is owned by this task, not by CRouteAction.
-	routeSync.group.insert(units.begin(), units.end());
-	routeSync.arrived = 0;
-	routeSync.round = 0;
+	routeSignaled.clear();
+	GotoNextPoint();
+}
 
-	CRouteAction* routeAct = new CRouteAction(leader, isLoop, SQUARE_SIZE * 32);
-	routeAct->SetPath(pPath, lowestSpeed);
-	routeAct->SetGroupSync(&routeSync);
-	int pathIndex = routeAct->InitPathIterator();
-	leader->ReplaceTravelAct(routeAct);
+void CPatrolTask::GotoNextPoint()
+{
+	if (!hasRoute || isDead || (leader == nullptr) || units.empty()) {
+		return;
+	}
+	if (isLoop || (routePoint + 1 < static_cast<int>(waypoints.size()))) {
+		++routePoint;
+		if (routePoint >= static_cast<int>(waypoints.size())) {
+			routePoint = 0;  // loop back to the first waypoint
+		}
+		SetTargetPos(waypoints[routePoint]);
+		IssueMove();
+	} else {
+		hasRoute = false;
+	}
+}
+
+void CPatrolTask::IssueMove()
+{
+	if (leader == nullptr || units.empty()) {
+		return;
+	}
+	CPathFinder* pathfinder = manager->GetCircuit()->GetPathfinder();
+	const float speed = isSameSpeed ? lowestSpeed : NO_SPEED_LIMIT;
+
+	// NOTE: one common path with the single active waypoint; the travel
+	// actions issue the move commands themselves (as ActivePath does).
+	// The group is synchronized via routeSignaled, not by a shared route action.
+	pPath = std::make_shared<CPathInfo>();
+	pPath->PushPos(position, pathfinder);
 
 	for (CCircuitUnit* unit : units) {
-		if (unit == leader) {
-			continue;
-		}
-		routeAct = new CRouteAction(unit, isLoop, SQUARE_SIZE * 32);
-		routeAct->SetPath(pPath, lowestSpeed);
-		routeAct->SetGroupSync(&routeSync);
-		routeAct->InitPathIterator(pathIndex);
-		unit->ReplaceTravelAct(routeAct);
+		ITravelAction* travelAct = unit->GetTravelAct();
+		travelAct->SetPath(pPath, speed);
+		travelAct->InvalidateLastSector();  // force re-issue for the new leg
 	}
 }
 
@@ -266,7 +278,7 @@ void CPatrolTask::Start(CCircuitUnit* unit)
 {
 	// SetRoute is the main default behaviour: start patrolling immediately
 	if (hasRoute) {
-		ApplyRoute();
+		IssueMove();
 		return;
 	}
 
@@ -282,169 +294,6 @@ void CPatrolTask::Start(CCircuitUnit* unit)
 		unit->CmdFightTo(pos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, circuit->GetLastFrame() + FRAMES_PER_SEC * 60);
 		unit->CmdWantedSpeed(NO_SPEED_LIMIT);
 	)
-}
-
-void CPatrolTask::Merge(ISquadTask* task)
-{
-	CCircuitAI* circuit = manager->GetCircuit();
-	int frame = circuit->GetLastFrame();
-	const AIFloat3& leadPos = leader->GetPos(frame);
-	frame += FRAMES_PER_SEC * 60;
-
-	const std::set<CCircuitUnit*>& rookies = task->GetAssignees();
-	for (CCircuitUnit* unit : rookies) {
-		unit->SetTask(this);
-
-		TRY_UNIT(circuit, unit,
-			unit->CmdFightTo(leadPos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
-		)
-	}
-	units.insert(rookies.begin(), rookies.end());
-	maxPower = std::max(maxPower, static_cast<CPatrolTask*>(task)->GetMaxPower());
-	attackPower += task->GetAttackPower();
-	const std::set<CCircuitUnit*>& sh = task->GetShields();
-	shields.insert(sh.begin(), sh.end());
-
-	const std::map<float, std::set<CCircuitUnit*>>& rangers = task->GetRangeUnits();
-	for (const auto& kv : rangers) {
-		rangeUnits[kv.first].insert(kv.second.begin(), kv.second.end());
-	}
-
-	// keep the route group in sync: merged members join the patrol route
-	if (hasRoute) {
-		ApplyRoute();
-	}
-}
-
-bool CPatrolTask::CanAttackTarget(CCircuitDef* cdef, CEnemyInfo* enemy, CMap* map, float weaponRange, int canTargetCat) const
-{
-	CCircuitDef* edef = enemy->GetCircuitDef();
-
-	if (edef != nullptr) {
-		if ((edef->GetCategory() & canTargetCat) == 0) {
-			return false;
-		}
-
-		const AIFloat3& ePos = enemy->GetPos();
-		const float elevation = map->GetElevationAt(ePos.x, ePos.z);
-		const bool isInWater = cdef->IsPredictInWater(elevation);
-
-		const bool hasAntiAir = isInWater ? cdef->HasSubToAir() : cdef->HasSurfToAir();
-		if (edef->IsAbleToFly() && !hasAntiAir) {
-			return false;
-		}
-
-		if (edef->IsInWater(elevation, ePos.y)) {
-			const bool hasAntiWater = isInWater ? cdef->HasSubToWater() : cdef->HasSurfToWater();
-			if (!hasAntiWater) {
-				return false;
-			}
-		} else {
-			const bool hasAntiLand = isInWater ? cdef->HasSubToLand() : cdef->HasSurfToLand();
-			if (!hasAntiLand) {
-				return false;
-			}
-		}
-
-		if (ePos.y - elevation > weaponRange) {
-			return false;
-		}
-	} else {
-		const AIFloat3& ePos = enemy->GetPos();
-		if (ePos.y < -SQUARE_SIZE * 5) {
-			const float elevation = map->GetElevationAt(ePos.x, ePos.z);
-			const bool isInWater = cdef->IsPredictInWater(elevation);
-			const bool hasAntiWater = isInWater ? cdef->HasSubToWater() : cdef->HasSurfToWater();
-			if (!hasAntiWater) {
-				return false;
-			}
-		}
-	}
-
-	return true;
-}
-
-bool CPatrolTask::FindTarget()
-{
-	CCircuitAI* circuit = manager->GetCircuit();
-	CMap* map = circuit->GetMap();
-	CTerrainManager* terrainMgr = circuit->GetTerrainManager();
-	CThreatMap* threatMap = circuit->GetThreatMap();
-	CInfluenceMap* inflMap = circuit->GetInflMap();
-	const AIFloat3& pos = leader->GetPos(circuit->GetLastFrame());
-	SArea* area = leader->GetArea();
-	CCircuitDef* cdef = leader->GetCircuitDef();
-	const float maxPower = attackPower * powerMod;
-	const float weaponRange = cdef->GetMaxRange() * 0.9f;
-	const int canTargetCat = cdef->GetTargetCategory();
-	const int noChaseCat = cdef->GetNoChaseCategory();
-
-	const AIFloat3& basePos = circuit->GetSetupManager()->GetBasePos();
-	const float baseRange = circuit->GetMilitaryManager()->GetBaseDefRange();
-	const float sqBaseRange = SQUARE(baseRange);
-	const float invSqBaseRange = 1.0f / sqBaseRange;
-
-	CEnemyInfo* bestTarget = nullptr;
-	float minSqDist = std::numeric_limits<float>::max();
-
-	SetTarget(nullptr);  // make adequate enemy->GetTasks().size()
-	enemyPositions.clear();
-	threatMap->SetThreatType(leader);
-	const CCircuitAI::EnemyInfos& enemies = circuit->GetEnemyInfos();
-	for (const auto& kv : enemies) {
-		CEnemyInfo* enemy = kv.second;
-		if (enemy->IsHidden() || (enemy->GetTasks().size() > 2)) {
-			continue;
-		}
-
-		const AIFloat3& ePos = enemy->GetPos();
-		if ((inflMap->GetAllyDefendInflAt(ePos) < INFL_EPS)
-			|| !terrainMgr->CanMoveToPos(area, ePos))
-		{
-			continue;
-		}
-
-		const float sqEBDist = basePos.SqDistance2D(ePos);
-		float checkPower = maxPower;
-		if (sqEBDist < sqBaseRange) {
-			// Approximates the curve using sqEBDist/sqBaseRange. Non-linear.
-			// At center (0): 4.0 - 0.0 = 4.0 (400%)
-			// At edge (sqBaseRange): 4.0 - 3.0 = 1.0 (100%)
-			checkPower *= 4.0f - 3.0f * (sqEBDist * invSqBaseRange);
-		}
-		if (checkPower <= threatMap->GetThreatAt(ePos)) {
-			continue;
-		}
-
-		CCircuitDef* edef = enemy->GetCircuitDef();
-		if (edef != nullptr) {
-			if (((edef->GetCategory() & noChaseCat) != 0)
-				|| circuit->GetCircuitDef(edef->GetId())->IsIgnore())
-			{
-				continue;
-			}
-		}
-
-		if (!CanAttackTarget(cdef, enemy, map, weaponRange, canTargetCat)) {
-			continue;
-		}
-
-		enemyPositions.push_back(ePos);
-
-		float sqDist = pos.SqDistance2D(ePos);
-		if (minSqDist > sqDist) {
-			minSqDist = sqDist;
-			bestTarget = enemy;
-		}
-	}
-
-	if (bestTarget != nullptr) {
-		SetTarget(bestTarget);
-		foundPos = GetTarget()->GetPos();
-	}
-
-	return !enemyPositions.empty();
-	// Return: target, startPos=leader->pos, enemyPositions
 }
 
 bool CPatrolTask::FindTargetScripted()
@@ -466,12 +315,6 @@ bool CPatrolTask::FindTargetScripted()
 	const int canTargetCat = cdef->GetTargetCategory();
 	const int noChaseCat = cdef->GetNoChaseCategory();
 
-	const AIFloat3& basePos = circuit->GetSetupManager()->GetBasePos();
-	const float baseRange = (baseDefRange < 0.f)
-			? circuit->GetMilitaryManager()->GetBaseDefRange()
-			: baseDefRange;
-	const float sqBaseRange = SQUARE(baseRange);
-
 	CEnemyInfo* bestTarget = nullptr;
 	float minSqDist = std::numeric_limits<float>::max();
 
@@ -485,7 +328,7 @@ bool CPatrolTask::FindTargetScripted()
 		}
 
 		const AIFloat3& ePos = enemy->GetPos();
-		if ((!geom::is_in_sqrange(ePos, basePos, sqBaseRange) && !geom::is_in_sqrange(ePos, pos, sqRange))
+		if (!geom::is_in_sqrange(ePos, pos, sqRange)
 			|| !terrainMgr->CanMoveToPos(area, ePos))
 		{
 			continue;
@@ -576,50 +419,13 @@ void CPatrolTask::ApplyTargetPath(const CQueryPathMulti* query)
 	}
 }
 
-void CPatrolTask::FallbackFrontPos()
-{
-	CCircuitAI* circuit = manager->GetCircuit();
-	circuit->GetMilitaryManager()->FillFrontPos(leader, urgentPositions);
-	if (urgentPositions.empty()) {
-		FallbackBasePos();
-		return;
-	}
-
-	const AIFloat3& startPos = leader->GetPos(circuit->GetLastFrame());
-	const float pathRange = DEFAULT_SLACK * 4;
-
-	CPathFinder* pathfinder = circuit->GetPathfinder();
-	std::shared_ptr<IPathQuery> query = pathfinder->CreatePathMultiQuery(
-			leader, circuit->GetThreatMap(),
-			startPos, pathRange, urgentPositions);
-	pathQueries[leader] = query;
-
-	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
-		this->ApplyFrontPos(static_cast<const CQueryPathMulti*>(query));
-	});
-}
-
-void CPatrolTask::ApplyFrontPos(const CQueryPathMulti* query)
-{
-	pPath = query->GetPathInfo();
-
-	if (!pPath->path.empty()) {
-		if (pPath->path.size() > 2) {
-			ActivePath(lowestSpeed);
-		}
-	} else {
-		FallbackBasePos();
-	}
-}
-
 void CPatrolTask::FallbackBasePos()
 {
 	CCircuitAI* circuit = manager->GetCircuit();
-	CSetupManager* setupMgr = circuit->GetSetupManager();
 	CThreatMap* threatMap = circuit->GetThreatMap();
 
 	const AIFloat3& startPos = leader->GetPos(circuit->GetLastFrame());
-	const AIFloat3& endPos = isScripted ? position : setupMgr->GetBasePos();
+	const AIFloat3& endPos = position;
 	const float pathRange = (goalRange < 0.f)
 			? DEFAULT_SLACK * 4
 			: std::max<float>(goalRange, threatMap->GetSquareSize());

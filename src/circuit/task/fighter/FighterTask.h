@@ -17,6 +17,8 @@ namespace circuit {
 #define RANGE_MOD	0.8f
 
 class CEnemyInfo;
+class CCircuitDef;
+class CMap;
 
 class IFighterTask: public IUnitTask {
 public:
@@ -62,6 +64,7 @@ public:
 protected:
 	void SetTarget(CEnemyInfo* enemy);
 	void Attack(CCircuitUnit* unit, const int frame);
+	bool CanAttackTarget(CCircuitDef* cdef, CEnemyInfo* enemy, CMap* map, float weaponRange, int canTargetCat) const;
 
 	FightType fightType;
 	springai::AIFloat3 position;  // attack/scout position

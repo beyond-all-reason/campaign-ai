@@ -252,54 +252,6 @@ void CDefendTask::Merge(ISquadTask* task)
 	}
 }
 
-bool CDefendTask::CanAttackTarget(CCircuitDef* cdef, CEnemyInfo* enemy, CMap* map, float weaponRange, int canTargetCat) const
-{
-	CCircuitDef* edef = enemy->GetCircuitDef();
-
-	if (edef != nullptr) {
-		if ((edef->GetCategory() & canTargetCat) == 0) {
-			return false;
-		}
-
-		const AIFloat3& ePos = enemy->GetPos();
-		const float elevation = map->GetElevationAt(ePos.x, ePos.z);
-		const bool isInWater = cdef->IsPredictInWater(elevation);
-
-		const bool hasAntiAir = isInWater ? cdef->HasSubToAir() : cdef->HasSurfToAir();
-		if (edef->IsAbleToFly() && !hasAntiAir) {
-			return false;
-		}
-
-		if (edef->IsInWater(elevation, ePos.y)) {
-			const bool hasAntiWater = isInWater ? cdef->HasSubToWater() : cdef->HasSurfToWater();
-			if (!hasAntiWater) {
-				return false;
-			}
-		} else {
-			const bool hasAntiLand = isInWater ? cdef->HasSubToLand() : cdef->HasSurfToLand();
-			if (!hasAntiLand) {
-				return false;
-			}
-		}
-
-		if (ePos.y - elevation > weaponRange) {
-			return false;
-		}
-	} else {
-		const AIFloat3& ePos = enemy->GetPos();
-		if (ePos.y < -SQUARE_SIZE * 5) {
-			const float elevation = map->GetElevationAt(ePos.x, ePos.z);
-			const bool isInWater = cdef->IsPredictInWater(elevation);
-			const bool hasAntiWater = isInWater ? cdef->HasSubToWater() : cdef->HasSurfToWater();
-			if (!hasAntiWater) {
-				return false;
-			}
-		}
-	}
-
-	return true;
-}
-
 bool CDefendTask::FindTarget()
 {
 	CCircuitAI* circuit = manager->GetCircuit();

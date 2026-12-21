@@ -118,13 +118,19 @@ class Squad {
 	}
 
 	void SetRoute(const array<AIFloat3>& in waypoints) {
-		if (task.GetType() == Task::Type::FIGHTER && cast<IFighterTask>(task).GetFightType() == Task::FightType::DEFEND)
-			cast<CDefendTask>(task).SetRoute(waypoints);
+		if (task.GetType() != Task::Type::FIGHTER)
+			return;
+		if (cast<IFighterTask>(task).GetFightType() != Task::FightType::PATROL)
+			ChangeTask(TaskF::Common(Task::FightType::PATROL));
+		cast<CPatrolTask>(task).SetRoute(waypoints);
 	}
 
 	void SetPatrol(const array<AIFloat3>& in waypoints) {
-		if (task.GetType() == Task::Type::FIGHTER && cast<IFighterTask>(task).GetFightType() == Task::FightType::DEFEND)
-			cast<CDefendTask>(task).SetPatrol(waypoints);
+		if (task.GetType() != Task::Type::FIGHTER)
+			return;
+		if (cast<IFighterTask>(task).GetFightType() != Task::FightType::PATROL)
+			ChangeTask(TaskF::Common(Task::FightType::PATROL));
+		cast<CPatrolTask>(task).SetPatrol(waypoints);
 	}
 
 	// The whole squad pulls back to the base: no targets on the way, no unit leaves it on low health.
