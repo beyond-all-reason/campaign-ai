@@ -22,8 +22,6 @@
 #include "CircuitAI.h"
 #include "util/Utils.h"
 
-#include "spring/SpringMap.h"
-
 #include "OOAICallback.h"
 #include "AISCommands.h"
 

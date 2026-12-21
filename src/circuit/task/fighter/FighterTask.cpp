@@ -19,6 +19,8 @@
 #include "CircuitAI.h"
 #include "util/Utils.h"
 
+#include "spring/SpringMap.h"
+
 namespace circuit {
 
 using namespace springai;

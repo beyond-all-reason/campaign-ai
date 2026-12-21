@@ -32,7 +32,7 @@ using namespace springai;
 using namespace terrain;
 
 CPatrolTask::CPatrolTask(ITaskModule* mgr, const AIFloat3& position)
-		: ISquadTask(mgr, FightType::PATROL, powerMod)
+		: ISquadTask(mgr, FightType::PATROL, 1.f)
 		, foundPos(position)
 {
 	SetTargetPos(position);

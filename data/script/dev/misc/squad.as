@@ -193,6 +193,8 @@ class Squad {
 	array<string> deferredParams;  // "<ESquadParam>=<values>" pairs
 	bool isPathingDeferred = false;
 	Id deferredEscortId = -1;
+	array<string> deferredRoute;  // patrol waypoints
+	bool deferredIsLoop = true;
 
 	int repeatFrame = -1;  // -1 unless the squad waits to regather
 }
@@ -454,6 +456,10 @@ class Manager {
 		if (squad.deferredEscortId != -1) {
 			squad.SetEscort(squad.deferredEscortId);
 			squad.deferredEscortId = -1;
+		} else if (!squad.deferredRoute.isEmpty()) {
+			const array<AIFloat3>@ waypoints = ParseWaypoints(squad.deferredRoute);
+			squad.deferredIsLoop ? squad.SetPatrol(waypoints) : squad.SetRoute(waypoints);
+			squad.deferredRoute.resize(0);
 		}
 		if (squad.deferredParams.length() > 0) {
 			ParseSquadParam(squad.deferredParams, squad);
@@ -904,8 +910,13 @@ class Manager {
 		if (selSquad is null)
 			return false;
 
-		const array<AIFloat3>@ waypoints = ParseWaypoints(posValues);
-		selSquad.SetRoute(waypoints);
+		if (selSquad.task is null) {
+			selSquad.deferredRoute = posValues;
+			selSquad.deferredIsLoop = false;
+		} else {
+			const array<AIFloat3>@ waypoints = ParseWaypoints(posValues);
+			selSquad.SetRoute(waypoints);
+		}
 		return true;
 	}
 
@@ -914,8 +925,13 @@ class Manager {
 		if (selSquad is null)
 			return false;
 
-		const array<AIFloat3>@ waypoints = ParseWaypoints(posValues);
-		selSquad.SetPatrol(waypoints);
+		if (selSquad.task is null) {
+			selSquad.deferredRoute = posValues;
+			selSquad.deferredIsLoop = true;
+		} else {
+			const array<AIFloat3>@ waypoints = ParseWaypoints(posValues);
+			selSquad.SetPatrol(waypoints);
+		}
 		return true;
 	}
 
