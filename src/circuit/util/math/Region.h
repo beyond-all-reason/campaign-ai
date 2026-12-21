@@ -66,6 +66,7 @@ public:
 
 private:
 	void CalcArea();
+	void CalcCenter();
 
 	SBox box;
 	F3Vec verts;
