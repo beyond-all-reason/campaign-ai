@@ -754,6 +754,7 @@ class ISquadTask{
 	const AIFloat3& GetTargetPos() const;
 	IFighterTask@ opImplCast();
 	const IFighterTask@ opImplCast() const;
+	void EndInterruption();
 	CDefendTask@ opCast();
 	const CDefendTask@ opCast() const;
 	CPatrolTask@ opCast();
@@ -773,6 +774,8 @@ class ISquadTask{
 	float ignoreThreat;
 	float avoidThreat;
 	bool isEndPosOnly;
+	bool canRetaliate;
+	float retaliationRange;
 }
 class CDefendTask{
 	int GetRefCount() const;
@@ -789,6 +792,7 @@ class CDefendTask{
 	const AIFloat3& GetTargetPos() const;
 	IFighterTask@ opImplCast();
 	const IFighterTask@ opImplCast() const;
+	void EndInterruption();
 	ISquadTask@ opImplCast();
 	const ISquadTask@ opImplCast() const;
 	const int id;
@@ -806,6 +810,8 @@ class CDefendTask{
 	float ignoreThreat;
 	float avoidThreat;
 	bool isEndPosOnly;
+	bool canRetaliate;
+	float retaliationRange;
 }
 class CPatrolTask{
 	int GetRefCount() const;
@@ -822,6 +828,7 @@ class CPatrolTask{
 	const AIFloat3& GetTargetPos() const;
 	IFighterTask@ opImplCast();
 	const IFighterTask@ opImplCast() const;
+	void EndInterruption();
 	ISquadTask@ opImplCast();
 	const ISquadTask@ opImplCast() const;
 	void SetRoute(const AIFloat3[]@);
@@ -841,6 +848,8 @@ class CPatrolTask{
 	float ignoreThreat;
 	float avoidThreat;
 	bool isEndPosOnly;
+	bool canRetaliate;
+	float retaliationRange;
 }
 class CSuperTask{
 	int GetRefCount() const;
@@ -1050,6 +1059,7 @@ class CMilitaryManager{
 	void SetWatchdogEnabled(bool);
 	void SetDefenceTasksEnabled(bool);
 	void SetTriggersStepEnabled(bool);
+	void SetPassive(bool);
 	IUnitTask@ GetTaskById(int) const;
 	void AssignTask(CCircuitUnit@, IUnitTask@);
 	void AddTriggerZone(int, CPolygon@);
@@ -1057,6 +1067,7 @@ class CMilitaryManager{
 	SResponseInfo@ GetResponseInfo(int) const;
 	const float armyCost;
 	bool isScriptDefence;
+	bool canRetaliate;
 	SQuotaMilitary quota;
 }
 class SQuotaMilitary{

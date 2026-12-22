@@ -42,6 +42,9 @@ public:
 	bool IsInterruptedBy(ISquadInterruption::Kind kind) const {
 		return (interruption != nullptr) && (interruption->GetKind() == kind);
 	}
+
+	// Script API
+	virtual void SetTargetPos(const springai::AIFloat3& pos) override;
 	void EndInterruption();
 
 private:
@@ -62,6 +65,9 @@ protected:
 	void Attack(const int frame, const bool isGround);
 
 	void StartInterruption(std::unique_ptr<ISquadInterruption> value);
+	// Starts a retaliation against the attacker, or records the attacker in an ongoing retaliation
+	void TriggerRetaliation(CEnemyInfo* attacker, const springai::AIFloat3& origin, bool isReturnAfter);
+	CEnemyInfo* UpdateInterruption(int frame);
 
 	float lowestRange;
 	float highestRange;
@@ -75,6 +81,10 @@ protected:
 	std::map<float, std::set<CCircuitUnit*>> rangeUnits;
 
 	int attackFrame;
+
+	// Script API
+	bool canRetaliate = true;
+	float retaliationRange = -1.f;  // -1: determined by a calculation
 
 #ifdef DEBUG_VIS
 public:

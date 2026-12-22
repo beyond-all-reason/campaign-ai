@@ -30,6 +30,7 @@
 #include "task/fighter/AntiHeavyTask.h"
 #include "task/fighter/SupportTask.h"
 #include "task/static/SuperTask.h"
+#include "task/fighter/SquadInterruption.h"
 #include "terrain/TerrainManager.h"
 #include "terrain/path/PathFinder.h"
 #include "terrain/path/QueryPathMulti.h"
@@ -374,6 +375,11 @@ void CMilitaryManager::ReadConfig()
 	threatRangeScaling.enemyCountPerEnemyTeamToStartScaling = adaptive_threat_range.get("enemy_count_per_team_to_start_scaling", 50).asInt();
 	threatRangeScaling.enemyCountPerEnemyTeamToEndScaling = adaptive_threat_range.get("enemy_count_per_team_to_end_scaling", 300).asInt();
 	threatRangeScaling.endScaleValue = adaptive_threat_range.get("end_scale_value", -1.0f).asFloat();
+
+	const Json::Value& retaliation = root["retaliation"];
+	retaliationChaseFrames = retaliation.get("chase_time", 10.f).asFloat() * FRAMES_PER_SEC;
+	retaliationMoveTime = retaliation.get("move_time", 5.f).asFloat();
+	retaliationReturnRange = retaliation.get("return_range", 256.f).asFloat();
 
 	const Json::Value& porc = root["porcupine"];
 	preventCount = porc.get("prevent", 1).asUInt();
@@ -1664,6 +1670,24 @@ void CMilitaryManager::SetTriggersStepEnabled(bool isEnabled)
 		EnableJob(updateTriggersStepJob, [this]() { UpdateTriggersStep(); }, 1, 0);
 	} else {
 		DisableJob(updateTriggersStepJob);
+	}
+}
+
+void CMilitaryManager::SetPassive(bool value)
+{
+	isPassive = value;
+	if (!isPassive) {
+		return;
+	}
+
+	// Task updates stop while passive, so squad interruptions might never halt.
+	for (const std::set<IFighterTask *> &tasks : fightTasks) {
+		for (IFighterTask *task : tasks) {
+			ISquadTask *squadTask = dynamic_cast<ISquadTask *>(task);
+			if ((squadTask != nullptr) && (squadTask->GetInterruption() != nullptr)) {
+				squadTask->EndInterruption();
+			}
+		}
 	}
 }
 

@@ -213,7 +213,7 @@ void CPatrolTask::OnTravelEnd(CCircuitUnit* unit)
 
 void CPatrolTask::SetTargetPos(const AIFloat3& pos)
 {
-	targetPos = pos;
+	ISquadTask::SetTargetPos(pos);
 	position = pos;
 }
 

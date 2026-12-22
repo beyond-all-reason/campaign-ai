@@ -7,6 +7,7 @@
 
 #include "task/fighter/SquadTask.h"
 #include "task/fighter/Regroup.h"
+#include "task/fighter/Retaliation.h"
 #include "map/InfluenceMap.h"
 #include "map/ThreatMap.h"
 #include "module/BuilderManager.h"
@@ -120,6 +121,12 @@ void ISquadTask::Merge(ISquadTask* task)
 	}
 
 	FindLeader(rookies.begin(), rookies.end());
+}
+
+void ISquadTask::SetTargetPos(const AIFloat3& pos)
+{
+	IFighterTask::SetTargetPos(pos);
+	EndInterruption();
 }
 
 const AIFloat3& ISquadTask::GetLeaderPos(int frame) const
@@ -468,6 +475,62 @@ void ISquadTask::StartInterruption(std::unique_ptr<ISquadInterruption> value)
 void ISquadTask::EndInterruption()
 {
 	interruption.reset();
+}
+
+void ISquadTask::TriggerRetaliation(CEnemyInfo* attacker, const AIFloat3& origin, bool isReturnAfter)
+{
+	CCircuitAI* circuit = manager->GetCircuit();
+	if ((attacker == nullptr) || (leader == nullptr) || !canRetaliate || !circuit->GetMilitaryManager()->CanRetaliate()) {
+		return;
+	}
+
+	CCircuitDef* cdef = leader->GetCircuitDef();
+	if (!CanAttackTarget(cdef, attacker, circuit->GetMap(), cdef->GetMaxRange() * 0.9f, cdef->GetTargetCategory())) {
+		return;
+	}
+
+	const int frame = circuit->GetLastFrame();
+	if (IsInterruptedBy(ISquadInterruption::Kind::RETALIATION)) {
+		static_cast<CRetaliation*>(interruption.get())->OnHit(attacker, frame);
+		return;
+	}
+	// Retaliation can replace a regroup, but no other interruption.
+	if ((interruption != nullptr) && !IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
+		return;
+	}
+
+	float radius = retaliationRange;
+	if (radius < 0.f) {
+		float weaponRange = 0.f;
+		for (CCircuitUnit* unit : units) {
+			weaponRange = std::max(weaponRange, unit->GetCircuitDef()->GetMaxRange());
+		}
+		radius = lowestSpeed * circuit->GetMilitaryManager()->GetRetaliationMoveTime() + weaponRange;
+	}
+	if (attacker->IsHidden() || !geom::is_in_range(attacker->GetPos(), origin, radius)) {
+		return;
+	}
+
+	StartInterruption(std::make_unique<CRetaliation>(origin, radius, isReturnAfter, attacker->GetId(), frame));
+}
+
+CEnemyInfo* ISquadTask::UpdateInterruption(int frame)
+{
+	if (interruption == nullptr) {
+		return nullptr;
+	}
+
+	// TODO: to be replaced soon once I can figure out what capabilities even exist and how to present them to the mission designers
+	// TODO: e.g. PASSIVE|NORMAL|DEFENSIVE|AGGRESSIVE + CAN_SCOUT|CAN_RAID|CAN_ATTACK + CAN_DISENGAGE|CAN_REGROUP|CAN_RETALIATE, are there more flags?
+	CCircuitAI* circuit = manager->GetCircuit();
+	const bool isCapable = !IsInterruptedBy(ISquadInterruption::Kind::RETALIATION)
+		|| (canRetaliate && circuit->GetMilitaryManager()->CanRetaliate());
+	if (!isCapable || !interruption->Update(this, frame)) {
+		EndInterruption();
+		return nullptr;
+	}
+
+	return interruption->GetTarget(circuit);
 }
 
 #ifdef DEBUG_VIS

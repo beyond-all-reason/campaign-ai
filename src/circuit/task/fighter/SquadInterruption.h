@@ -20,7 +20,7 @@ class ISquadTask;
 // Interruptions never interrupt one another.
 class ISquadInterruption {
 public:
-	enum class Kind: char {REGROUP};
+	enum class Kind: char {REGROUP, RETALIATION, DISENGAGEMENT};
 
 protected:
 	ISquadInterruption(Kind kind);

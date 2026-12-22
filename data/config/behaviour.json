@@ -36,6 +36,13 @@
 	"escort": [2, 1, 600]  // [<builders_count>, <defenders_count>, <constraint_seconds>]
 },
 
+// Squads that take damage fight back within a radius of where the fight began
+"retaliation": {
+	"chase_time": 10.0,  // maximum seconds after the last hit that the fight ends
+	"move_time": 5.0,  // default radius =: seconds of the slowest unit's movement, plus the longest weapon range
+	"return_range": 256.0  // moving back to where the fight began is done within this range of the leashed point
+},
+
 "behaviour": {
 	"armcom": {
 		"role": ["builder"],

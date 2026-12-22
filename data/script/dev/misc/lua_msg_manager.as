@@ -171,6 +171,7 @@ class Manager {
 			aiEconomyMgr.isScriptEnergy = true;
 			aiEconomyMgr.isScriptEconomy = true;
 			aiMilitaryMgr.isScriptDefence = true;
+			aiMilitaryMgr.SetPassive(true);
 
 			// all modules are disabled, its params - irrelevant
 		} break;
@@ -185,6 +186,7 @@ class Manager {
 			aiEconomyMgr.isScriptEnergy = false;
 			aiEconomyMgr.isScriptEconomy = true;
 			aiMilitaryMgr.isScriptDefence = false;
+			aiMilitaryMgr.SetPassive(false);
 
 			// no expand
 			aiEconomyMgr.SetMexCap(0.f, cfgIsAllyMexCap);
@@ -203,6 +205,7 @@ class Manager {
 			aiEconomyMgr.isScriptEnergy = false;
 			aiEconomyMgr.isScriptEconomy = false;
 			aiMilitaryMgr.isScriptDefence = false;
+			aiMilitaryMgr.SetPassive(false);
 
 			// no expand, but restore current percent of mexes
 			aiEconomyMgr.SetMexCap(-1.f, cfgIsAllyMexCap);
@@ -221,6 +224,7 @@ class Manager {
 			aiEconomyMgr.isScriptEnergy = false;
 			aiEconomyMgr.isScriptEconomy = false;
 			aiMilitaryMgr.isScriptDefence = false;
+			aiMilitaryMgr.SetPassive(false);
 
 			aiEconomyMgr.SetMexCap(cfgMexCap, cfgIsAllyMexCap);
 			aiMilitaryMgr.quota.scout = cfgScoutsCount;

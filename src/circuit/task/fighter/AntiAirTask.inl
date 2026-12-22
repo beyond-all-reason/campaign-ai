@@ -25,18 +25,15 @@ void CAttackTask::UpdateAntiAir()
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
 
-	if (State::DISENGAGE == state) {
-		if (updCount % 32 == 1) {
-			const float maxDist = std::max<float>(lowestRange, circuit->GetPathfinder()->GetSquareSize());
-			if (geom::is_in_range(position, leader->GetPos(frame), maxDist)) {
-				state = State::ROAM;
-			} else {
-				if (IsQueryReady(leader)) {
-					FallbackAntiAirDisengage();
-				}
-				return;
+	if (IsInterruptedBy(ISquadInterruption::Kind::DISENGAGEMENT)) {
+		if (updCount % 32 != 1) {
+			return;
+		}
+		UpdateInterruption(frame);
+		if (GetInterruption() != nullptr) {
+			if (IsQueryReady(leader)) {
+				FallbackAntiAirDisengage();
 			}
-		} else {
 			return;
 		}
 	}
@@ -82,7 +79,7 @@ void CAttackTask::UpdateAntiAir()
 
 void CAttackTask::OnAntiAirIdle(CCircuitUnit* unit)
 {
-	if (State::DISENGAGE == state) {
+	if (IsInterruptedBy(ISquadInterruption::Kind::DISENGAGEMENT)) {
 		return;
 	}
 	OnSquadIdle(unit);
@@ -92,7 +89,7 @@ void CAttackTask::OnAntiAirDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 {
 	ISquadTask::OnUnitDamaged(unit, attacker);
 
-	if ((leader == nullptr) || (State::DISENGAGE == state) ||
+	if ((leader == nullptr) || IsInterruptedBy(ISquadInterruption::Kind::DISENGAGEMENT) ||
 		((attacker != nullptr) && (attacker->GetCircuitDef() != nullptr) && attacker->GetCircuitDef()->IsAbleToFly()))
 	{
 		return;
@@ -219,7 +216,7 @@ void CAttackTask::FallbackAntiAirDisengage()
 	CPathFinder* pathfinder = circuit->GetPathfinder();
 	std::shared_ptr<IPathQuery> query = pathfinder->CreatePathSingleQuery(
 			leader, circuit->GetThreatMap(),
-			startPos, position, pathfinder->GetSquareSize());
+			startPos, GetInterruption()->GetGoalPos(), pathfinder->GetSquareSize());
 	pathQueries[leader] = query;
 
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
@@ -238,15 +235,19 @@ void CAttackTask::ApplyAntiAirDisengagePath(const CQueryPathSingle* query)
 		return;
 	}
 
+	if (!IsInterruptedBy(ISquadInterruption::Kind::DISENGAGEMENT)) {
+		return;
+	}
+
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
 	for (CCircuitUnit* unit : units) {
 		unit->GetTravelAct()->StateWait();
 		TRY_UNIT(circuit, unit,
-			unit->CmdMoveTo(position, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame + FRAMES_PER_SEC * 60);
+			unit->CmdMoveTo(GetInterruption()->GetGoalPos(), UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame + FRAMES_PER_SEC * 60);
 		)
 	}
-	state = State::ROAM;
+	EndInterruption();
 }
 
 void CAttackTask::ApplyAntiAirTargetPath(const CQueryPathSingle* query)
@@ -331,9 +332,10 @@ void CAttackTask::ApplyAntiAirDamagedPath(const CQueryPathMulti* query)
 	pPath = query->GetPathInfo();
 
 	if (!pPath->posPath.empty()) {
-		position = pPath->posPath.back();
+		const float arriveRange = std::max<float>(lowestRange, manager->GetCircuit()->GetPathfinder()->GetSquareSize());
+		StartInterruption(std::make_unique<CDisengagement>(pPath->posPath.back(), arriveRange));
+		state = State::ROAM;
 		ActivePath();
-		state = State::DISENGAGE;
 	} else {
 		position = manager->GetCircuit()->GetSetupManager()->GetBasePos();
 		FallbackAntiAir();

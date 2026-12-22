@@ -170,7 +170,10 @@ void CDefendTask::Update()
 	/*
 	 * Update target
 	 */
-	const bool isTargetsFound = isScripted ? FindTargetVIP() : FindTarget();
+	CEnemyInfo* vipTarget = (isScripted && (vipTargetId >= 0)) ? circuit->GetEnemyInfo(vipTargetId) : nullptr;
+	const bool isTargetsFound = AcceptTarget(vipTarget)
+		|| AcceptTarget(UpdateInterruption(frame))
+		|| (isScripted ? FindTargetScripted() : FindTarget());
 
 	const AIFloat3& startPos = leader->GetPos(frame);
 	state = State::ROAM;
@@ -210,6 +213,12 @@ void CDefendTask::Update()
 	});
 }
 
+void CDefendTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
+{
+	TriggerRetaliation(attacker, position, false);
+	ISquadTask::OnUnitDamaged(unit, attacker);
+}
+
 void CDefendTask::OnTravelEnd(CCircuitUnit* unit)
 {
 	if (unit == leader) {
@@ -219,7 +228,7 @@ void CDefendTask::OnTravelEnd(CCircuitUnit* unit)
 
 void CDefendTask::SetTargetPos(const AIFloat3& pos)
 {
-	targetPos = pos;
+	ISquadTask::SetTargetPos(pos);
 	position = pos;
 }
 
@@ -404,21 +413,19 @@ bool CDefendTask::FindTargetScripted()
 	// Return: target, startPos=leader->pos, enemyPositions
 }
 
-bool CDefendTask::FindTargetVIP()
+bool CDefendTask::AcceptTarget(CEnemyInfo* enemy)
 {
-	CCircuitAI* circuit = manager->GetCircuit();
-	CEnemyInfo* enemy = (vipTargetId >= 0) ? circuit->GetEnemyInfo(vipTargetId) : nullptr;
-
 	if ((enemy == nullptr) || enemy->IsHidden()) {
-		return FindTargetScripted();
+		return false;
 	}
 
+	CCircuitAI* circuit = manager->GetCircuit();
 	CTerrainManager* terrainMgr = circuit->GetTerrainManager();
 	SArea* area = leader->GetArea();
 	const AIFloat3& ePos = enemy->GetPos();
 
 	if (!terrainMgr->CanMoveToPos(area, ePos)) {
-		return FindTargetScripted();
+		return false;
 	}
 
 	CMap* map = circuit->GetMap();
@@ -427,7 +434,7 @@ bool CDefendTask::FindTargetVIP()
 	const int canTargetCat = cdef->GetTargetCategory();
 
 	if (!CanAttackTarget(cdef, enemy, map, weaponRange, canTargetCat)) {
-		return FindTargetScripted();
+		return false;
 	}
 
 	enemyPositions.clear();
