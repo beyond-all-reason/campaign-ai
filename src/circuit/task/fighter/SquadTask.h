@@ -9,6 +9,7 @@
 #define SRC_CIRCUIT_TASK_FIGHTER_SQUADTASK_H_
 
 #include "task/fighter/FighterTask.h"
+#include "task/fighter/SquadInterruption.h"
 #include "terrain/path/MicroPather.h"
 
 #include <memory>
@@ -34,11 +35,23 @@ public:
 	virtual CCircuitUnit* GetLeader() const override { return leader; }
 	const springai::AIFloat3& GetLeaderPos(int frame) const;
 
+	bool CanGather(CCircuitUnit* unit, int frame) const;
+	float GetGroupRange(int gatherCount) const;
+
+	ISquadInterruption* GetInterruption() const { return interruption.get(); }
+	bool IsInterruptedBy(ISquadInterruption::Kind kind) const {
+		return (interruption != nullptr) && (interruption->GetKind() == kind);
+	}
+	void EndInterruption();
+
 private:
 	void FindLeader(decltype(units)::iterator itBegin, decltype(units)::iterator itEnd);
 
 	bool IsMergeSafe() const;
 	ISquadTask* CheckMergeTask();
+	bool StartRegroup(int frame);
+
+	std::unique_ptr<ISquadInterruption> interruption;
 
 protected:
 	ISquadTask* GetMergeTask();
@@ -48,19 +61,19 @@ protected:
 	void Attack(const int frame);
 	void Attack(const int frame, const bool isGround);
 
+	void StartInterruption(std::unique_ptr<ISquadInterruption> value);
+
 	float lowestRange;
 	float highestRange;
 	float lowestSpeed;
 	float highestSpeed;
 	// NOTE: Using unit instead of area directly may save from processing UpdateAreaUsers
 	CCircuitUnit* leader;  // slowest, weakest unit, true leader
-	springai::AIFloat3 groupPos;
 	springai::AIFloat3 prevGroupPos;
 	std::shared_ptr<CPathInfo> pPath;
 
 	std::map<float, std::set<CCircuitUnit*>> rangeUnits;
 
-	int groupFrame;
 	int attackFrame;
 
 #ifdef DEBUG_VIS

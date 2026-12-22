@@ -147,7 +147,7 @@ void CAttackTask::Start(CCircuitUnit* unit)
 		ExecuteArtillery(unit);
 		return;
 	}
-	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
+	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP) || (State::ENGAGE == state)) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
@@ -194,9 +194,9 @@ bool CAttackTask::UpdateSquad(int executePhase, bool isFightRegroup, float pathS
 	/*
 	 * Regroup if required
 	 */
-	bool wasRegroup = (State::REGROUP == state);
+	bool wasRegroup = IsInterruptedBy(ISquadInterruption::Kind::REGROUP);
 	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
+	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
 		if (mustRegroup) {
 			CCircuitAI* circuit = manager->GetCircuit();
 			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
@@ -204,10 +204,10 @@ bool CAttackTask::UpdateSquad(int executePhase, bool isFightRegroup, float pathS
 				unit->GetTravelAct()->StateWait();
 				if (isFightRegroup) {
 					TRY_UNIT(circuit, unit,
-						unit->CmdFightTo(groupPos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
+						unit->CmdFightTo(GetInterruption()->GetGoalPos(), UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
 					)
 				} else {
-					unit->Gather(groupPos, frame);
+					unit->Gather(GetInterruption()->GetGoalPos(), frame);
 				}
 			}
 		}

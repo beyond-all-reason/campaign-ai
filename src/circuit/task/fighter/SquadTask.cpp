@@ -6,6 +6,7 @@
  */
 
 #include "task/fighter/SquadTask.h"
+#include "task/fighter/Regroup.h"
 #include "map/InfluenceMap.h"
 #include "map/ThreatMap.h"
 #include "module/BuilderManager.h"
@@ -31,10 +32,8 @@ ISquadTask::ISquadTask(ITaskModule* mgr, FightType type, float powerMod)
 		, lowestSpeed(std::numeric_limits<float>::max())
 		, highestSpeed(.0f)
 		, leader(nullptr)
-		, groupPos(-RgtVector)
 		, prevGroupPos(-RgtVector)
 		, pPath(std::make_shared<CPathInfo>())
-		, groupFrame(0)
 		, attackFrame(-1)
 {
 }
@@ -126,6 +125,17 @@ void ISquadTask::Merge(ISquadTask* task)
 const AIFloat3& ISquadTask::GetLeaderPos(int frame) const
 {
 	return (leader != nullptr) ? leader->GetPos(frame) : GetPosition();
+}
+
+bool ISquadTask::CanGather(CCircuitUnit* unit, int frame) const
+{
+	CTerrainManager* terrainMgr = manager->GetCircuit()->GetTerrainManager();
+	return !unit->GetCircuitDef()->IsPlane() && terrainMgr->CanMoveToPos(unit->GetArea(), unit->GetPos(frame));
+}
+
+float ISquadTask::GetGroupRange(int gatherCount) const
+{
+	return (groupRange < 0.f) ? std::max<float>(SQUARE_SIZE * 4 * gatherCount, highestRange) : groupRange;
 }
 
 void ISquadTask::FindLeader(decltype(units)::iterator itBegin, decltype(units)::iterator itEnd)
@@ -230,112 +240,80 @@ ISquadTask* ISquadTask::GetMergeTask()
 
 bool ISquadTask::IsMustRegroup()
 {
-	if (!isRegroupAllowed || (State::ENGAGE == state) || (updCount % 16 != 15)) {
+	if ((State::ENGAGE == state) || (updCount % 16 != 15)) {
 		return false;
 	}
 
-	if (!IsMergeSafe()) {  // (circuit->GetInflMap()->GetEnemyInflAt(leader->GetPos(frame)) > INFL_EPS) ?
-		state = State::ROAM;
+	const int frame = manager->GetCircuit()->GetLastFrame();
+	const bool canRegroup = isRegroupAllowed && IsMergeSafe();
+	if (interruption == nullptr) {
+		return canRegroup && StartRegroup(frame);
+	}
+	if (!IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
 		return false;
 	}
+	if (canRegroup && interruption->Update(this, frame)) {
+		return true;
+	}
 
-	static std::vector<CCircuitUnit*> validUnits;  // NOTE: micro-opt
-//	validUnits.reserve(units.size());
+	// Set here and not in EndInterruption, since StartRegroup removes the leader as stuck if the position repeats.
+	prevGroupPos = interruption->GetGoalPos();
+	EndInterruption();
+	return false;
+}
+
+bool ISquadTask::StartRegroup(int frame)
+{
 	CCircuitAI* circuit = manager->GetCircuit();
 	CThreatMap* threatMap = circuit->GetThreatMap();
 	threatMap->SetThreatType(leader);
-	const int frame = circuit->GetLastFrame();
 	const AIFloat3& leadPos = leader->GetPos(frame);
+	if (threatMap->GetThreatAt(leadPos) >= THREAT_MIN) {
+		return false;
+	}
+
 	CCircuitUnit* bestPlace = leader;
 	float minSqDist = std::numeric_limits<float>::max();
-	CTerrainManager* terrainMgr = circuit->GetTerrainManager();;
+	int gatherCount = 0;
 	for (CCircuitUnit* unit : units) {
-		const AIFloat3& unitPos = unit->GetPos(frame);
-		if (!unit->GetCircuitDef()->IsPlane() &&
-			terrainMgr->CanMoveToPos(unit->GetArea(), unitPos))
-		{
-			validUnits.push_back(unit);
-			if ((State::REGROUP == state) || (threatMap->GetThreatAt(leadPos) >= THREAT_MIN)) {
-				continue;
-			}
-			const float sqDist = unitPos.SqDistance2D(leadPos);
-			if (minSqDist > sqDist) {
-				minSqDist = sqDist;
-				bestPlace = unit;
-			}
+		if (!CanGather(unit, frame)) {
+			continue;
+		}
+		++gatherCount;
+		const float sqDist = unit->GetLastPos().SqDistance2D(leadPos);
+		if (minSqDist > sqDist) {
+			minSqDist = sqDist;
+			bestPlace = unit;
 		}
 	}
-	if (validUnits.empty()) {
-		state = State::ROAM;
-		return false;
-	}
 
-	float maxDist = (groupRange < 0.f)
-			? std::max<float>(SQUARE_SIZE * 4 * validUnits.size(), highestRange)
-			: groupRange;
-
-	if (State::REGROUP != state) {
-		groupPos = bestPlace->GetLastPos();
-		groupFrame = frame;
-	} else if (frame >= groupFrame + FRAMES_PER_SEC * 60) {
-		// eliminate buggy units
-		const float sqMaxDist = SQUARE(maxDist);
-		for (CCircuitUnit* unit : units) {
-			if (unit->GetCircuitDef()->IsPlane()) {
-				continue;
-			}
-			const AIFloat3& pos = unit->GetLastPos();
-			if (!geom::is_in_sqrange(groupPos, pos, sqMaxDist)
-				&& ((unit->GetTaskFrame() < groupFrame) || !terrainMgr->CanMoveToPos(unit->GetArea(), pos)))
-			{
-				TRY_UNIT(circuit, unit,
-					unit->CmdStop();
-					unit->CmdSetMoveState(CCircuitDef::MoveType::ROAM);
-				)
-				circuit->Garbage(unit, "stuck");
-//				circuit->GetBuilderManager()->EnqueueTask(TaskB::Reclaim(IBuilderTask::Priority::HIGH, unit));
-			}
-		}
-
-		validUnits.clear();
-		state = State::ROAM;
-		return false;
-	}
-
+	const AIFloat3 groupPos = bestPlace->GetLastPos();
 	if (threatMap->GetThreatAt(groupPos) >= THREAT_MIN) {
-		validUnits.clear();
-		state = State::ROAM;
 		return false;
 	}
 
-	bool wasRegroup = (State::REGROUP == state);
-	state = State::ROAM;
-
-	if (wasRegroup) {
-		maxDist *= 0.5f;  // hysteresis
-	}
-	const float sqMaxDist = SQUARE(maxDist);
-	for (CCircuitUnit* unit : validUnits) {
-		if (!geom::is_in_sqrange(groupPos, unit->GetLastPos(), sqMaxDist)) {
-			state = State::REGROUP;
+	const float sqGroupRange = SQUARE(GetGroupRange(gatherCount));
+	bool isStretched = false;
+	for (CCircuitUnit* unit : units) {
+		if (CanGather(unit, frame) && !geom::is_in_sqrange(groupPos, unit->GetLastPos(), sqGroupRange)) {
+			isStretched = true;
 			break;
 		}
 	}
-
-	if (!wasRegroup && (State::REGROUP == state)) {
-		if (geom::is_equal_pos(prevGroupPos, groupPos)) {
-			TRY_UNIT(circuit, leader,
-				leader->CmdStop();
-				leader->CmdSetMoveState(CCircuitDef::MoveType::ROAM);
-			)
-			circuit->Garbage(leader, "stuck");
-//			circuit->GetBuilderManager()->EnqueueTask(TaskB::Reclaim(IBuilderTask::Priority::HIGH, leader));
-		}
-		prevGroupPos = groupPos;
+	if (!isStretched) {
+		return false;
 	}
 
-	validUnits.clear();
-	return State::REGROUP == state;
+	if (geom::is_equal_pos(prevGroupPos, groupPos)) {
+		TRY_UNIT(circuit, leader,
+			leader->CmdStop();
+			leader->CmdSetMoveState(CCircuitDef::MoveType::ROAM);
+		)
+		circuit->Garbage(leader, "stuck");
+//		circuit->GetBuilderManager()->EnqueueTask(TaskB::Reclaim(IBuilderTask::Priority::HIGH, leader));
+	}
+	StartInterruption(std::make_unique<CRegroup>(groupPos, frame));
+	return true;
 }
 
 void ISquadTask::ActivePath(float speed)
@@ -480,6 +458,16 @@ void ISquadTask::Attack(const int frame, const bool isGround)
 			++iterNum;
 		}
 	}
+}
+
+void ISquadTask::StartInterruption(std::unique_ptr<ISquadInterruption> value)
+{
+	interruption = std::move(value);
+}
+
+void ISquadTask::EndInterruption()
+{
+	interruption.reset();
 }
 
 #ifdef DEBUG_VIS
