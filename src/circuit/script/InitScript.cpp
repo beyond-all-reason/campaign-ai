@@ -840,6 +840,7 @@ void CInitScript::RegisterMgr()
 	r = engine->RegisterObjectMethod("CTerrainManager", "uint16 GetStructType(Id)", asMETHOD(CTerrainManager, GetStructType), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CTerrainManager", "uint16 GetStructMask(Id)", asMETHOD(CTerrainManager, GetStructMask), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CTerrainManager", "bool CanBuildAt(CCircuitUnit@, CCircuitDef@, const AIFloat3& in)", asMETHOD(CTerrainManager, CanBuildAt), asCALL_THISCALL); ASSERT(r >= 0);
+r = engine->RegisterObjectMethod("CTerrainManager", "AIFloat3 FindBuildSiteInRegion(CCircuitDef@, CPolygon@, const AIFloat3& in, float, int)", asMETHOD(CTerrainManager, FindBuildSiteInRegion), asCALL_THISCALL); ASSERT(r >= 0);
 
 	r = engine->RegisterObjectProperty("CSetupManager", "const CCircuitDef@ commChoice", asOFFSET(CSetupManager, commChoice)); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CSetupManager", "void SetBasePos(const AIFloat3& in)", asMETHOD(CSetupManager, SetBasePos), asCALL_THISCALL); ASSERT(r >= 0);
@@ -965,6 +966,8 @@ void CInitScript::RegisterIBuilderTask(asIScriptEngine* engine, const char* cls)
 	r = engine->RegisterObjectMethod(cls, "Type GetBuildType() const", asMETHODPR(T, GetBuildType, () const, IBuilderTask::BuildType), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod(cls, "const AIFloat3& GetBuildPos() const", asMETHODPR(T, GetPosition, () const, const AIFloat3&), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod(cls, "void SetBuildPos(const AIFloat3& in)", asMETHOD(T, SetTaskPos), asCALL_THISCALL); ASSERT(r >= 0);
+	r = engine->RegisterObjectMethod(cls, "int GetFacing() const", asMETHODPR(T, GetFacing, () const, int), asCALL_THISCALL); ASSERT(r >= 0);
+	r = engine->RegisterObjectMethod(cls, "void SetFacing(int)", asMETHOD(T, SetFacing), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectProperty(cls, "CCircuitDef@ const buildDef", asOFFSET(T, buildDef)); ASSERT(r >= 0);
 	r = engine->RegisterObjectProperty(cls, "CCircuitUnit@ const target", asOFFSET(T, target)); ASSERT(r >= 0);
 	r = engine->RegisterObjectProperty(cls, "bool canAutoAbort", asOFFSET(T, canAutoAbort)); ASSERT(r >= 0);

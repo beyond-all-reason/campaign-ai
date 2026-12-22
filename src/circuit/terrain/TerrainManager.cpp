@@ -733,6 +733,26 @@ AIFloat3 CTerrainManager::FindBuildSite(CCircuitDef* cdef, const AIFloat3& pos,
 	return -RgtVector;
 }
 
+AIFloat3 CTerrainManager::FindBuildSiteInRegion(CCircuitDef* cdef, const geom::CPolygon* poly, const AIFloat3& pos,
+		float searchRadius, int facing, bool isIgnore, bool isHighRes)
+{
+	ZoneScoped;
+
+	if (poly == nullptr) {
+		circuit->LOG("FindBuildSiteInRegion: null polygon, def=%d", cdef->GetId());
+		return -RgtVector;
+	}
+
+	// Reuse the standard build-site search; filter candidates by the region polygon.
+	// The bounding box is a cheap prefilter (ContainsPoint checks it internally too).
+	const geom::SBox& bbox = poly->GetBox();
+	TerrainPredicate inRegion = [poly, bbox](const AIFloat3& p) {
+		return bbox.ContainsPoint(p) && poly->ContainsPoint(p);
+	};
+
+	return FindBuildSite(cdef, pos, searchRadius, facing, inRegion, isIgnore, isHighRes);
+}
+
 //AIFloat3 CTerrainManager::FindSpringBuildSite(CCircuitDef* cdef, const AIFloat3& pos, float searchRadius, int facing)
 //{
 //	return circuit->GetMap()->FindClosestBuildSite(cdef->GetDef(), pos, searchRadius, 0, facing);

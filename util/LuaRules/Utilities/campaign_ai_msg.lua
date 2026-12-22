@@ -146,6 +146,7 @@ local plan = { -- Build plan params
 	UNITDEF = 1,
 	POSITION = 2,
 	REBUILD = 3,
+	FACING = 4,
 }
 
 local military = {

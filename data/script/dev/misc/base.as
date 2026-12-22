@@ -27,6 +27,7 @@ enum EPlanParam {
 	UNITDEF  = 1,
 	POSITION = 2,
 	REBUILD  = 3,
+	FACING   = 4,
 }
 
 enum EBaseState {
@@ -80,6 +81,7 @@ class BuildPlan {
 	weakref<BaseRegion> region;
 	int unfinishedCount = 0;
 	bool isDone = true;  // Manager::unfinishedPlans.contains(region) shortcut
+	int siteRetryFrame = 0;  // throttles FindSiteInRegion retries when region has no free space
 }
 
 class BuildTask {
@@ -92,15 +94,18 @@ class BuildTask {
 	}
 
 	bool opEquals(const BuildTask& in other) const {
-		return (this.unitDefId == other.unitDefId && this.pos == other.pos);
+		return (this.unitDefId == other.unitDefId && this.hasPos == other.hasPos
+			&& (!this.hasPos || this.pos == other.pos));
 	}
 
 	Id unitDefId = -1;
 	AIFloat3 pos;
+	bool hasPos = false;  // false => AI picks a good position within the build region
 	weakref<BuildPlan> plan;
 	IBuilderTask@ task = null;
 	bool isDone = false;
 	bool isRebuild = false;
+	int facing = UNIT_NO_FACING;  // -1 = auto (engine picks), else 0=S,1=E,2=N,3=W
 }
 
 funcdef bool Condition(const AIFloat3& in);
@@ -152,9 +157,13 @@ class Manager {
 			} break;
 			case EPlanParam::POSITION: {  // kv[1]="<posX>,<posZ>"
 				bt.pos = ParsePosition(kv[1]);
+				bt.hasPos = true;
 			} break;
 			case EPlanParam::REBUILD: {  // kv[1]="<bool>"
 				bt.isRebuild = LuaMsg::ToBool(kv[1]);
+			} break;
+			case EPlanParam::FACING: {
+				bt.facing = parseInt(kv[1]);
 			} break;
 			default: break;
 			}
@@ -182,7 +191,8 @@ class Manager {
 		BuildPlan@ plan = selBaseRegion.plan;
 		@bt.plan = plan;
 		plan.buildTasks.insertLast(@bt);
-		plan.adjustCenter(bt.pos);
+		if (bt.hasPos)  // skip centering for position-less tasks (AI picks the site)
+			plan.adjustCenter(bt.pos);
 		++plan.unfinishedCount;
 		if (plan.isDone) {
 			plan.isDone = false;
@@ -225,6 +235,45 @@ class Manager {
 		return plan;
 	}
 
+	private AIFloat3 FindSiteInRegion(BuildTask@ bt) {
+		BuildPlan@ plan = bt.plan.get();
+		BaseRegion@ region = (plan !is null) ? plan.region.get() : null;
+		if (region is null)
+			return -RgtVector;
+
+		// Throttle retries: a builder may re-evaluate the same unfinished task
+		// repeatedly; avoid re-scanning the region every time when it's full.
+		const int frame = ai.frame;
+		if (plan.siteRetryFrame > frame)
+			return -RgtVector;
+		plan.siteRetryFrame = frame + SECOND;  // retry after 1 second
+
+		CCircuitDef@ buildDef = ai.GetCircuitDef(bt.unitDefId);
+		if (buildDef is null)
+			return -RgtVector;
+
+		// 1. Region-constrained build-site search in C++ (polygon filter + standard
+		//    blocking/allowed-zone/facing checks). bt.facing == UNIT_NO_FACING means
+		//    auto, which FindBuildSite maps to facing 0 (south).
+		if (region.poly !is null) {
+			const int facing = (bt.facing >= 0) ? bt.facing : UNIT_FACING_SOUTH;
+			AIFloat3 site = aiTerrainMgr.FindBuildSiteInRegion(buildDef, region.poly, plan.center, 200.0 * 8, facing);
+			if (site.x != -RgtVector.x)  // geom::is_valid(site)
+				return site;
+		}
+
+		// 2. Fallback: positions of already-placed tasks in the same plan
+		if (plan !is null) {
+			for (uint i = 0; i < plan.buildTasks.length(); ++i) {
+				BuildTask@ other = plan.buildTasks[i];
+				if ((other !is bt) && other.hasPos)
+					return other.pos;
+			}
+		}
+
+		return -RgtVector;
+	}
+
 	// Invoked by Builder::AiMakeTask
 	IBuilderTask@ GetTaskToBuild(CCircuitUnit@ unit) {
 		// NOTE: Builder controller periodically re-evaluates assigned task.
@@ -243,9 +292,24 @@ class Manager {
 			if (!unit.circuitDef.CanBuild(bt.unitDefId))
 				continue;
 			if (bt.task is null) {
-				IUnitTask@ task = aiBuilderMgr.Enqueue(Builder::MakeBuildRecord(bt.unitDefId, bt.pos));
+				CCircuitDef@ buildDef = ai.GetCircuitDef(bt.unitDefId);
+				if (buildDef is null)
+					continue;  // invalid unitDefId
+				AIFloat3 pos = bt.hasPos ? bt.pos : FindSiteInRegion(bt);
+				SBuildTask record = Builder::MakeBuildRecord(bt.unitDefId, pos);
+				if (record.buildDef is null)
+					continue;  // no build chain for this def
+				IUnitTask@ task = aiBuilderMgr.Enqueue(record);
+				if (task is null)
+					continue;
 				taskToBuildTask.insert(task.id, @bt);
 				@bt.task = cast<IBuilderTask>(task);
+				if (pos.x != -RgtVector.x) {  // geom::is_valid(pos)
+					// NOTE: SetFacing first — Pos2BuildPos swaps footprint for E/W facings
+					if (bt.facing != UNIT_NO_FACING)
+						bt.task.SetFacing(bt.facing);
+					bt.task.SetBuildPos(pos);
+				}
 			}
 			return bt.task;
 		}
@@ -516,6 +580,7 @@ class Manager {
 				continue;
 
 			BuildTask bt(unit.circuitDef.id, unit.GetPos(ai.frame), true);
+			bt.hasPos = true;  // snapshot tasks have concrete positions
 
 			@bt.plan = plan;
 			plan.buildTasks.insertLast(@bt);

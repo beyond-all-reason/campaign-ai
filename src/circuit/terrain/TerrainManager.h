@@ -11,6 +11,7 @@
 #include "terrain/BlockingMap.h"
 #include "unit/CoreUnit.h"
 #include "unit/CircuitDef.h"
+#include "util/math/Region.h"
 
 #include "AIFloat3.h"
 
@@ -85,6 +86,14 @@ public:
 									 TerrainPredicate& predicate,
 									 bool isIgnore = false,
 									 bool isHighRes = false);
+//	Like FindBuildSite, but restricts the search to positions inside 'poly' (bounding-box prefilter + ContainsPoint).
+	springai::AIFloat3 FindBuildSiteInRegion(CCircuitDef* cdef,
+											const geom::CPolygon* poly,
+											const springai::AIFloat3& pos,
+											float searchRadius,
+											int facing,
+											bool isIgnore = false,
+											bool isHighRes = false);
 //	springai::AIFloat3 FindSpringBuildSite(CCircuitDef* cdef, const springai::AIFloat3& pos, float searchRadius, int facing);
 	void DoLineOfDef(const springai::AIFloat3& start, const springai::AIFloat3& end, CCircuitDef* buildDef,
 			std::function<void (const springai::AIFloat3& pos, CCircuitDef* buildDef)> exec) const;  // FillRowOfBuildPos

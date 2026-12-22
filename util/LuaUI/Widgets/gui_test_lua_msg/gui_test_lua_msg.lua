@@ -802,11 +802,16 @@ function widget:SendNewBase()
             [aiMsg.Plan.UNITDEF] = nameToDefID["armlab"],
         })
         :paramArray(aiMsg.Plan.POSITION, {621, 6696})
+        :paramArray(aiMsg.Plan.FACING, {2})
+        :cmdDict(aiMsg.Topic.BASE_ADD_BUILDTASK, {
+            [aiMsg.Plan.UNITDEF] = nameToDefID["armsolar"],
+        })
+        :paramArray(aiMsg.Plan.POSITION, {521, 6696})
         :cmdDict(aiMsg.Topic.BASE_ADD_BUILDTASK, {
             [aiMsg.Plan.UNITDEF] = nameToDefID["armsolar"],
             [aiMsg.Plan.REBUILD] = 1,
         })
-        :paramArray(aiMsg.Plan.POSITION, {521, 6696})
+        :paramArray(aiMsg.Plan.FACING, {1})
         :toString()
     Spring.SendSkirmishAIMessage(teamID0, msg)
 end

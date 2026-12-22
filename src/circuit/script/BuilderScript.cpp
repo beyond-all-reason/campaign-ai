@@ -30,6 +30,13 @@ CBuilderScript::CBuilderScript(CScriptManager* scr, CBuilderManager* mgr)
 	r = engine->RegisterObjectProperty("SResource", "float metal", asOFFSET(SResource, metal)); ASSERT(r >= 0);
 	r = engine->RegisterObjectProperty("SResource", "float energy", asOFFSET(SResource, energy)); ASSERT(r >= 0);
 
+	// Building facing constants (must match util/Defines.h)
+	r = engine->RegisterGlobalProperty("const int UNIT_NO_FACING", new int(UNIT_NO_FACING)); ASSERT(r >= 0);
+	r = engine->RegisterGlobalProperty("const int UNIT_FACING_SOUTH", new int(UNIT_FACING_SOUTH)); ASSERT(r >= 0);
+	r = engine->RegisterGlobalProperty("const int UNIT_FACING_EAST", new int(UNIT_FACING_EAST)); ASSERT(r >= 0);
+	r = engine->RegisterGlobalProperty("const int UNIT_FACING_NORTH", new int(UNIT_FACING_NORTH)); ASSERT(r >= 0);
+	r = engine->RegisterGlobalProperty("const int UNIT_FACING_WEST", new int(UNIT_FACING_WEST)); ASSERT(r >= 0);
+
 	r = engine->RegisterObjectType("SBuildTask", sizeof(TaskB::SBuildTask), asOBJ_VALUE | asOBJ_POD); ASSERT(r >= 0);
 	static_assert(sizeof(TaskB::SBuildTask::type) == sizeof(char), "IBuilderTask::BuildType is not uint8!");
 	r = engine->RegisterObjectProperty("SBuildTask", "uint8 type", asOFFSET(TaskB::SBuildTask, type)); ASSERT(r >= 0);  // Task::BuildType

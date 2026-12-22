@@ -672,6 +672,8 @@ class IBuilderTask{
 	int GetBuildType() const;
 	const AIFloat3& GetBuildPos() const;
 	void SetBuildPos(const AIFloat3&in);
+	int GetFacing() const;
+	void SetFacing(int);
 	CRecruitTask@ opCast();
 	const CRecruitTask@ opCast() const;
 	const int id;
@@ -693,6 +695,8 @@ class CRecruitTask{
 	int GetBuildType() const;
 	const AIFloat3& GetBuildPos() const;
 	void SetBuildPos(const AIFloat3&in);
+	int GetFacing() const;
+	void SetFacing(int);
 	IBuilderTask@ opImplCast();
 	const IBuilderTask@ opImplCast() const;
 	const int id;
@@ -1086,6 +1090,7 @@ class CTerrainManager{
 	uint16 GetStructType(int);
 	uint16 GetStructMask(int);
 	bool CanBuildAt(CCircuitUnit@, CCircuitDef@, const AIFloat3&in);
+	AIFloat3 FindBuildSiteInRegion(CCircuitDef@, CPolygon@, const AIFloat3&in, float, int);
 	uint16 allowedClearValue;
 }
 class CEnemyManager{
@@ -1164,6 +1169,11 @@ CMaskHandler aiAttrMasker;
 CEconomyManager aiEconomyMgr;
 CFactoryManager aiFactoryMgr;
 CBuilderManager aiBuilderMgr;
+const int UNIT_NO_FACING;
+const int UNIT_FACING_SOUTH;
+const int UNIT_FACING_EAST;
+const int UNIT_FACING_NORTH;
+const int UNIT_FACING_WEST;
 CMilitaryManager aiMilitaryMgr;
 CTerrainManager aiTerrainMgr;
 CEnemyManager aiEnemyMgr;
