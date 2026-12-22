@@ -1740,8 +1740,8 @@ bool CMilitaryManager::CanEnqueueTask(IFighterTask::FightType type) const
 CCircuitUnit* CMilitaryManager::FindScout() const
 {
 	for (const IFighterTask* task : GetTasks(IFighterTask::FightType::DEFEND)) {
-		if ((static_cast<const CDefendTask*>(task)->GetPromote() == IFighterTask::FightType::SCOUT)
-			&& (task->GetLeader() != nullptr))
+		if (!task->IsScripted() && (task->GetLeader() != nullptr)
+			&& (static_cast<const CDefendTask*>(task)->GetPromote() == IFighterTask::FightType::SCOUT))
 		{
 			return task->GetLeader();
 		}
