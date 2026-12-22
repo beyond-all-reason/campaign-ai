@@ -1728,13 +1728,18 @@ bool CMilitaryManager::CanEnqueueTask(IFighterTask::FightType type) const
 	if (type != IFighterTask::FightType::SCOUT) {
 		return true;  // only scouting has a limit right now
 	}
+	return GetScoutCount() < maxScouts;
+}
+
+unsigned int CMilitaryManager::GetScoutCount() const
+{
 	unsigned int count = 0;
-	for (const IFighterTask* task : GetTasks(type)) {
+	for (const IFighterTask* task : GetTasks(IFighterTask::FightType::SCOUT)) {
 		if (!task->IsScripted()) {
 			++count;  // ignores tasks from the mission script
 		}
 	}
-	return count < maxScouts;
+	return count;
 }
 
 CCircuitUnit* CMilitaryManager::FindScout() const
@@ -1762,6 +1767,10 @@ CCircuitUnit* CMilitaryManager::FindScout() const
 
 void CMilitaryManager::UpdateScoutTasks()
 {
+	const unsigned int scoutCount = GetScoutCount();
+	if (scoutCount > maxScouts) {
+		ReleaseScouts(scoutCount - maxScouts);
+	}
 	while (CanEnqueueTask(IFighterTask::FightType::SCOUT)) {
 		CCircuitUnit* unit = FindScout();
 		if (unit == nullptr) {
@@ -1825,6 +1834,32 @@ void CMilitaryManager::UpdateTriggersStep()
 	if (lastZoneId != zoneId) {
 		taskF->SetZoneId(zoneId);
 		static_cast<CMilitaryScript*>(script)->TaskZoneChanged(unit, lastZoneId, zoneId);
+	}
+}
+
+void CMilitaryManager::ReleaseScouts(unsigned int count)
+{
+	std::vector<CCircuitUnit*> scouts;
+	for (const IFighterTask* task : GetTasks(IFighterTask::FightType::SCOUT)) {
+		if (!task->IsScripted()) {
+			scouts.insert(scouts.end(), task->GetAssignees().begin(), task->GetAssignees().end());
+		}
+	}
+
+	const int frame = circuit->GetLastFrame();
+	const AIFloat3& basePos = circuit->GetSetupManager()->GetBasePos();
+	std::sort(scouts.begin(), scouts.end(), [frame, &basePos](CCircuitUnit* a, CCircuitUnit* b) {
+		const bool isSecondaryA = a->GetCircuitDef()->GetRoleLevel(ROLE_TYPE(SCOUT)) == CCircuitDef::RoleLevel::SECONDARY;
+		const bool isSecondaryB = b->GetCircuitDef()->GetRoleLevel(ROLE_TYPE(SCOUT)) == CCircuitDef::RoleLevel::SECONDARY;
+		if (isSecondaryA != isSecondaryB) {
+			return isSecondaryA;
+		}
+		// FIXME: This doesn't break but becomes random sorting for a baseless AI.
+		return basePos.SqDistance2D(a->GetPos(frame)) < basePos.SqDistance2D(b->GetPos(frame));
+	});
+
+	for (unsigned int i = 0; (i < count) && (i < scouts.size()); ++i) {
+		AssignTask(scouts[i], DefaultMakeTask(scouts[i]));
 	}
 }
 

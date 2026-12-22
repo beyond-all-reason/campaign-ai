@@ -192,9 +192,11 @@ public:
 	void DelTriggerZone(CGridRegion::Id zoneId);
 private:
 	void SetFightTypesEnabled(const std::set<IFighterTask::FightType>& types, bool isEnabled);
+	unsigned int GetScoutCount() const;
 	CCircuitUnit* FindScout() const;
 	void UpdateScoutTasks();
 	void UpdateTriggersStep();
+	void ReleaseScouts(unsigned int count);
 
 	virtual IUnitTask* DefaultMakeTask(CCircuitUnit* unit) override;
 
