@@ -170,20 +170,20 @@ void CDefendTask::Update()
 	/*
 	 * Update target
 	 */
-	CEnemyInfo* vipTarget = (isScripted && (vipTargetId >= 0)) ? circuit->GetEnemyInfo(vipTargetId) : nullptr;
-	const bool isTargetsFound = AcceptTarget(vipTarget)
-		|| AcceptTarget(UpdateInterruption(frame))
+	CEnemyInfo* vipTarget = GetVipTarget();
+	if ((vipTarget != nullptr) && IsInEngageRange(vipTarget->GetPos())) {
+		EndInterruption();
+	}
+	const bool isTargetsFound = AcceptTarget(UpdateInterruption(frame))
+		|| AcceptTarget(vipTarget)
 		|| (isScripted ? FindTargetScripted() : FindTarget());
 
 	const AIFloat3& startPos = leader->GetPos(frame);
 	state = State::ROAM;
-	if ((GetTarget() != nullptr) || isTargetsFound) {
-		const float slack = (circuit->GetInflMap()->GetAllyDefendInflAt(foundPos) > INFL_EPS) ? 500.f : 300.f;
-		if (geom::is_in_range(foundPos, startPos, highestRange + slack)) {
-			state = State::ENGAGE;
-			Attack(frame);
-			return;
-		}
+	if (((GetTarget() != nullptr) || isTargetsFound) && IsInEngageRange(foundPos)) {
+		state = State::ENGAGE;
+		Attack(frame);
+		return;
 	}
 
 	if (!IsQueryReady(leader)) {
@@ -215,7 +215,12 @@ void CDefendTask::Update()
 
 void CDefendTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 {
-	TriggerRetaliation(attacker, position, false);
+	CEnemyInfo* vipTarget = GetVipTarget();
+	if (vipTarget == nullptr) {
+		TriggerRetaliation(attacker, position, false);
+	} else if (!IsInEngageRange(vipTarget->GetPos())) {
+		TriggerRetaliation(attacker, GetLeaderPos(manager->GetCircuit()->GetLastFrame()), false);
+	}
 	ISquadTask::OnUnitDamaged(unit, attacker);
 }
 
@@ -413,7 +418,16 @@ bool CDefendTask::FindTargetScripted()
 	// Return: target, startPos=leader->pos, enemyPositions
 }
 
-bool CDefendTask::AcceptTarget(CEnemyInfo* enemy)
+CEnemyInfo* CDefendTask::GetVipTarget() const
+{
+	if (!isScripted || (vipTargetId < 0) || (leader == nullptr)) {
+		return nullptr;
+	}
+	CEnemyInfo* enemy = manager->GetCircuit()->GetEnemyInfo(vipTargetId);
+	return CanAcceptTarget(enemy) ? enemy : nullptr;
+}
+
+bool CDefendTask::CanAcceptTarget(CEnemyInfo* enemy) const
 {
 	if ((enemy == nullptr) || enemy->IsHidden()) {
 		return false;
@@ -422,9 +436,8 @@ bool CDefendTask::AcceptTarget(CEnemyInfo* enemy)
 	CCircuitAI* circuit = manager->GetCircuit();
 	CTerrainManager* terrainMgr = circuit->GetTerrainManager();
 	SArea* area = leader->GetArea();
-	const AIFloat3& ePos = enemy->GetPos();
 
-	if (!terrainMgr->CanMoveToPos(area, ePos)) {
+	if (!terrainMgr->CanMoveToPos(area, enemy->GetPos())) {
 		return false;
 	}
 
@@ -433,17 +446,30 @@ bool CDefendTask::AcceptTarget(CEnemyInfo* enemy)
 	const float weaponRange = cdef->GetMaxRange() * 0.9f;
 	const int canTargetCat = cdef->GetTargetCategory();
 
-	if (!CanAttackTarget(cdef, enemy, map, weaponRange, canTargetCat)) {
+	return CanAttackTarget(cdef, enemy, map, weaponRange, canTargetCat);
+}
+
+bool CDefendTask::IsInEngageRange(const AIFloat3& pos) const
+{
+	CCircuitAI* circuit = manager->GetCircuit();
+	const float slack = (circuit->GetInflMap()->GetAllyDefendInflAt(pos) > INFL_EPS) ? 500.f : 300.f;
+	return geom::is_in_range(pos, leader->GetPos(circuit->GetLastFrame()), highestRange + slack);
+}
+
+bool CDefendTask::AcceptTarget(CEnemyInfo* enemy)
+{
+	if (!CanAcceptTarget(enemy)) {
 		return false;
 	}
 
+	const AIFloat3& ePos = enemy->GetPos();
 	enemyPositions.clear();
 	enemyPositions.push_back(ePos);
 
 	SetTarget(enemy);
 	foundPos = ePos;
 
-	circuit->GetThreatMap()->SetThreatType(leader);
+	manager->GetCircuit()->GetThreatMap()->SetThreatType(leader);
 	return true;
 	// Return: target, startPos=leader->pos, enemyPositions
 }
