@@ -24,10 +24,6 @@ enum ESquadTask {
 	SCOUT     = 2,
 	RAID      = 3,
 	ATTACK    = 4,
-	BOMBER    = 5,
-	ARTILLERY = 6,
-	ANTI_AIR  = 7,
-	SUPPORT   = 8,
 }
 
 enum ESquadPath {
@@ -74,6 +70,29 @@ class Squad {
 		mgr.SetTaskToSquad(task.id, this);
 	}
 
+	// A squad whose units all have the bomber, anti-air, artillery, or support role attacks as that role does.
+	private Task::FightType GetAttackFightType() {
+		array<CCircuitUnit@>@ units = task.GetUnits();
+		if (units.length() == 0)
+			return Task::FightType::ATTACK;
+
+		Type role = ai.GetBindedRole(units[0].circuitDef.GetMainRole());
+		for (uint i = 1; i < units.length(); ++i) {
+			if (ai.GetBindedRole(units[i].circuitDef.GetMainRole()) != role)
+				return Task::FightType::ATTACK;
+		}
+
+		if (role == RT::BOMBER)
+			return Task::FightType::BOMB;
+		if (role == RT::AA)
+			return Task::FightType::AA;
+		if (role == RT::ARTY)
+			return Task::FightType::ARTY;
+		if (role == RT::SUPPORT)
+			return Task::FightType::SUPPORT;
+		return Task::FightType::ATTACK;
+	}
+
 	void SetTask(int type) {
 		switch (type) {
 		case ESquadTask::DEFEND: {
@@ -86,19 +105,7 @@ class Squad {
 			ChangeTask(TaskF::Common(Task::FightType::RAID));
 		} break;
 		case ESquadTask::ATTACK: {
-			ChangeTask(TaskF::Common(Task::FightType::ATTACK));
-		} break;
-		case ESquadTask::BOMBER: {
-			ChangeTask(TaskF::Common(Task::FightType::BOMB));
-		} break;
-		case ESquadTask::ARTILLERY: {
-			ChangeTask(TaskF::Common(Task::FightType::ARTY));
-		} break;
-		case ESquadTask::ANTI_AIR: {
-			ChangeTask(TaskF::Common(Task::FightType::AA));
-		} break;
-		case ESquadTask::SUPPORT: {
-			ChangeTask(TaskF::Common(Task::FightType::SUPPORT));
+			ChangeTask(TaskF::Common(GetAttackFightType()));
 		} break;
 		default: break;
 		}

@@ -454,26 +454,6 @@ function widget:SendTaskAttack()
         SetSquadTask(dm_handle.selectedWave, aiMsg.Task.ATTACK)
     end
 end
-function widget:SendTaskBomb()
-    if dm_handle.selectedWave then
-        SetSquadTask(dm_handle.selectedWave, aiMsg.Task.BOMBER)
-    end
-end
-function widget:SendTaskArty()
-    if dm_handle.selectedWave then
-        SetSquadTask(dm_handle.selectedWave, aiMsg.Task.ARTILLERY)
-    end
-end
-function widget:SendTaskAA()
-    if dm_handle.selectedWave then
-        SetSquadTask(dm_handle.selectedWave, aiMsg.Task.ANTI_AIR)
-    end
-end
-function widget:SendTaskSupport()
-    if dm_handle.selectedWave then
-        SetSquadTask(dm_handle.selectedWave, aiMsg.Task.SUPPORT)
-    end
-end
 function widget:SendRetreat()
     if dm_handle.selectedWave then
         local msg = aiMsg.MsgBuilder.new()
