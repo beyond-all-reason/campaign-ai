@@ -54,7 +54,7 @@ private:
 	void Fallback();
 
 	void IssueMove();  // move every unit to the active waypoint (position)
-	void CheckRouteSignaled();  // if everyone signaled - advance
+	bool CheckRouteSignaled();  // if everyone signaled - advance
 	void GotoNextPoint();  // advance routePoint and issue the move to the new waypoint
 
 	std::vector<springai::AIFloat3> waypoints;  // scripted patrol route
@@ -67,6 +67,7 @@ private:
 	float targetAnchorRange = -1.f;
 
 	std::map<CCircuitUnit*, int> routeSignaled;  // unit: last waypoint index it signalled arrival for
+	int routeImpatienceFrame;  // impatience frame on a route point
 };
 
 } // namespace circuit

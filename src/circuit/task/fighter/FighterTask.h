@@ -24,7 +24,7 @@ class IFighterTask: public IUnitTask {
 public:
 	friend class CInitScript;
 
-	enum class FightType: char {RALLY = 0, GUARD, DEFEND, SCOUT, RAID, ATTACK, BOMB, MELEE, ARTY, AA, AH, SUPPORT, SUPER, PATROL, _SIZE_};
+	enum class FightType: char {RALLY = 0, GUARD, PATROL, DEFEND, SCOUT, RAID, ATTACK, BOMB, MELEE, ARTY, AA, AH, SUPPORT, SUPER, _SIZE_};
 	using FT = std::underlying_type<FightType>::type;
 
 protected:

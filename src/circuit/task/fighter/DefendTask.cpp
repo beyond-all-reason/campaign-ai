@@ -341,13 +341,9 @@ bool CDefendTask::FindTargetScripted()
 	SArea* area = leader->GetArea();
 	CCircuitDef* cdef = leader->GetCircuitDef();
 
-	const AIFloat3& pos = (targetAnchorRange < 0.f)
-			? leader->GetPos(circuit->GetLastFrame())
-			: targetAnchor;
+	const AIFloat3& pos = leader->GetPos(circuit->GetLastFrame());
 	const float weaponRange = cdef->GetMaxRange() * 0.9f;
-	const float range = (targetAnchorRange < 0.f)
-			? ((attackRange < 0.f) ? weaponRange : attackRange)
-			: targetAnchorRange;
+	const float range = (attackRange < 0.f) ? weaponRange : attackRange;
 	const float sqRange = SQUARE(range);
 	const int canTargetCat = cdef->GetTargetCategory();
 	const int noChaseCat = cdef->GetNoChaseCategory();
@@ -402,12 +398,6 @@ bool CDefendTask::FindTargetScripted()
 	if (bestTarget != nullptr) {
 		SetTarget(bestTarget);
 		foundPos = bestTarget->GetPos();
-		if (targetAnchorRange < 0.f) {
-			targetAnchorRange = range * 1.1;  // +10% hysteresis
-			targetAnchor = pos;
-		}
-	} else {
-		targetAnchorRange = -1.f;
 	}
 
 	return !enemyPositions.empty();

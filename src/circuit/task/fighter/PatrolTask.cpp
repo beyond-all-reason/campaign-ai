@@ -26,14 +26,19 @@
 #include "OOAICallback.h"
 #include "AISCommands.h"
 
+#include <limits>
+
 namespace circuit {
 
 using namespace springai;
 using namespace terrain;
 
+constexpr int IMPATIENCE_TIME = 60 * FRAMES_PER_SEC;
+
 CPatrolTask::CPatrolTask(ITaskModule* mgr, const AIFloat3& position)
 		: ISquadTask(mgr, FightType::PATROL, 1.f)
 		, foundPos(position)
+		, routeImpatienceFrame(std::numeric_limits<int>::max())
 {
 	SetTargetPos(position);
 	isRegroupAllowed = false;
@@ -74,8 +79,9 @@ void CPatrolTask::RemoveAssignee(CCircuitUnit* unit)
 		manager->AbortTask(this);
 		return;
 	}
-	routeSignaled.erase(unit);
-	CheckRouteSignaled();
+	if (routeSignaled.erase(unit) > 0) {
+		CheckRouteSignaled();
+	}
 }
 
 void CPatrolTask::Update()
@@ -158,6 +164,10 @@ void CPatrolTask::Update()
 		return;
 	}
 
+	if (CheckRouteSignaled()) {  // impatience check
+		return;
+	}
+
 	if (!IsQueryReady(leader)) {
 		return;
 	}
@@ -190,13 +200,13 @@ void CPatrolTask::OnTravelEnd(CCircuitUnit* unit)
 	if (!hasRoute || (leader == nullptr)) {
 		return;
 	}
-	if (unit == leader) {
-		static_cast<CMilitaryManager*>(manager)->PointReached(this);
-	}
 
 	// NOTE: this unit reached the active waypoint; signal arrival for the
 	// current route point. Signals are counted here; once the whole living
 	// group has signalled, advance to the next point for everyone.
+	if (routeSignaled.empty()) {
+		routeImpatienceFrame = manager->GetCircuit()->GetLastFrame() + IMPATIENCE_TIME;
+	}
 	routeSignaled[unit] = routePoint;
 	CheckRouteSignaled();
 }
@@ -226,14 +236,19 @@ void CPatrolTask::SetRoute(const std::vector<AIFloat3>&& waypoints, bool isLoop)
 	}
 }
 
-void CPatrolTask::CheckRouteSignaled()
+bool CPatrolTask::CheckRouteSignaled()
 {
-	if (routeSignaled.size() < units.size()) {
-		return;  // wait for the rest of the group
+	if ((manager->GetCircuit()->GetLastFrame() < routeImpatienceFrame)
+		&& (routeSignaled.size() < units.size()))
+	{
+		return false;  // wait for the rest of the group
 	}
+	routeImpatienceFrame = std::numeric_limits<int>::max();
+	static_cast<CMilitaryManager*>(manager)->PointReached(this);
 
 	routeSignaled.clear();
 	GotoNextPoint();
+	return true;
 }
 
 void CPatrolTask::GotoNextPoint()

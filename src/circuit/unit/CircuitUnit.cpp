@@ -135,7 +135,11 @@ void CCircuitUnit::ReplaceTravelAct(ITravelAction* action)
 	if (travelAct == nullptr) {
 		PushTravelAct(action);
 	} else {
-		Replace(travelAct, action);
+		if (Replace(travelAct, action)) {
+			delete travelAct;
+		} else {
+			PushTravelAct(action);  // should never happen, covered by travelAct == nullptr case
+		}
 		travelAct = action;
 	}
 }

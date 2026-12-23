@@ -56,8 +56,6 @@ private:
 	FightType promote;
 	float maxPower;
 	springai::AIFloat3 foundPos;  // result of FindTarget
-	springai::AIFloat3 targetAnchor;
-	float targetAnchorRange = -1.f;
 };
 
 } // namespace circuit

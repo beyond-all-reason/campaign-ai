@@ -95,7 +95,6 @@ bool CActionList::Replace(IAction* remAction, IAction* addAction)
 	if (it == actions.end()) {
 		return false;
 	}
-	delete *it;
 	*it = addAction;
 	return true;
 }
