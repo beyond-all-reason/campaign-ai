@@ -40,6 +40,7 @@ CDefendTask::CDefendTask(ITaskModule* mgr, const AIFloat3& position,
 {
 	this->position = position;
 	isRegroupAllowed = false;
+	isRetaliateRole = true;
 }
 
 CDefendTask::~CDefendTask()
@@ -211,7 +212,7 @@ void CDefendTask::OnTravelEnd(CCircuitUnit* unit)
 
 void CDefendTask::SetTargetPos(const AIFloat3& pos)
 {
-	targetPos = pos;
+	ISquadTask::SetTargetPos(pos);
 	position = pos;
 }
 

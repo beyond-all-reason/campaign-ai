@@ -17,6 +17,8 @@ enum ESquadParam {
 	REPEAT_DELAY = 7,
 	GROUP_RANGE  = 8,
 	SAME_SPEED   = 9,
+	RETALIATE    = 10,
+	LEASH_RANGE  = 11,
 }
 
 enum ESquadTask {
@@ -67,6 +69,8 @@ class Squad {
 		fighterTask.retreat = req.retreat;
 		fighterTask.groupRange = req.groupRange;
 		fighterTask.isSameSpeed = req.isSameSpeed;
+		fighterTask.isRetaliateAllowed = req.isRetaliateAllowed;
+		fighterTask.leashRange = req.leashRange;
 		mgr.SetTaskToSquad(task.id, this);
 	}
 
@@ -148,6 +152,7 @@ class Squad {
 		fighterTask.attackRange = 0.f;
 		fighterTask.baseDefRange = 0.f;
 		fighterTask.retreat = 0.f;
+		fighterTask.isRetaliateAllowed = false;
 	}
 
 	void SetPosition(const AIFloat3& in pos) {
@@ -178,6 +183,16 @@ class Squad {
 	void SetIsSameSpeed(bool value) {
 		if (task.GetType() == Task::Type::FIGHTER)
 			cast<IFighterTask>(task).isSameSpeed = value;
+	}
+
+	void SetIsRetaliateAllowed(bool value) {
+		if (task.GetType() == Task::Type::FIGHTER && !mgr.IsRetreating(this))
+			cast<IFighterTask>(task).isRetaliateAllowed = value;
+	}
+
+	void SetLeashRange(float range) {
+		if (task.GetType() == Task::Type::FIGHTER)
+			cast<IFighterTask>(task).leashRange = range;
 	}
 
 	void ApplyPathingParams() {
@@ -251,6 +266,8 @@ class Request {
 		defendTask.retreat = this.retreat;
 		defendTask.groupRange = this.groupRange;
 		defendTask.isSameSpeed = this.isSameSpeed;
+		defendTask.isRetaliateAllowed = this.isRetaliateAllowed;
+		defendTask.leashRange = this.leashRange;
 		return task;
 	}
 
@@ -265,6 +282,8 @@ class Request {
 	float retreat = 0.f;
 	float groupRange = -1.f;  // -1: default calculated
 	bool isSameSpeed = true;
+	bool isRetaliateAllowed = false;
+	float leashRange = -1.f;  // -1: default calculated
 
 	int unitNum = 0;
 	bool isRepeat = false;  // re-create on squad killed
@@ -332,6 +351,12 @@ class Manager {
 			} break;
 			case ESquadParam::SAME_SPEED: {
 				req.isSameSpeed = LuaMsg::ToBool(kv[1]);
+			} break;
+			case ESquadParam::RETALIATE: {
+				req.isRetaliateAllowed = LuaMsg::ToBool(kv[1]);
+			} break;
+			case ESquadParam::LEASH_RANGE: {
+				req.leashRange = parseFloat(kv[1]);
 			} break;
 			default: break;
 			}
@@ -820,6 +845,12 @@ class Manager {
 			case ESquadParam::SAME_SPEED: {
 				squad.SetIsSameSpeed(LuaMsg::ToBool(kv[1]));
 			} break;
+			case ESquadParam::RETALIATE: {
+				squad.SetIsRetaliateAllowed(LuaMsg::ToBool(kv[1]));
+			} break;
+			case ESquadParam::LEASH_RANGE: {
+				squad.SetLeashRange(parseFloat(kv[1]));
+			} break;
 			default: break;
 			}
 		}
@@ -923,6 +954,7 @@ class Manager {
 		fighterTask.attackRange = squad.req.attackRange;
 		fighterTask.baseDefRange = -1.f;
 		fighterTask.retreat = squad.req.retreat;
+		fighterTask.isRetaliateAllowed = squad.req.isRetaliateAllowed;
 	}
 
 	bool IsRetreating(Squad@ squad) {

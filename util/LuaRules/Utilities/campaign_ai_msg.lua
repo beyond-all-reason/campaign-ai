@@ -164,6 +164,8 @@ local squad = { -- Squad params
 	REPEAT_DELAY = 7,
 	GROUP_RANGE = 8,
 	SAME_SPEED = 9,
+	RETALIATE = 10,
+	LEASH_RANGE = 11,
 }
 
 local task = { -- Task types

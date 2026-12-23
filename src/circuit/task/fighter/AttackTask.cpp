@@ -36,6 +36,7 @@ CAttackTask::CAttackTask(ITaskModule* mgr, FightType type, float minPower, float
 		: ISquadTask(mgr, type, powerMod)
 		, minPower(minPower)
 {
+	isRetaliateRole = (type == FightType::ATTACK);
 	isDisengageAllowed = (type == FightType::AA);
 	isFightGather = (type == FightType::AA) || (type == FightType::BOMB);
 

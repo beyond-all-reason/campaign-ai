@@ -30,6 +30,9 @@ public:
 
 	virtual void Merge(ISquadTask* task);
 
+	// Script API
+	virtual void SetTargetPos(const springai::AIFloat3& pos) override;
+
 	bool IsScripted() const { return isScripted; }
 	const std::map<float, std::set<CCircuitUnit*>>& GetRangeUnits() const { return rangeUnits; }
 
@@ -51,6 +54,11 @@ private:
 	void UpdateDisengage();
 	void FallbackDisengage();
 	void ApplyDisengagePath(const CQueryPathSingle* query);
+
+	bool HasVipTarget() const;
+	bool IsMustRetaliate(CEnemyInfo* attacker) const;
+	void Retaliate(CEnemyInfo* attacker);
+	void UpdateRetaliate();
 
 protected:
 	ISquadTask* GetMergeTask();
@@ -75,7 +83,9 @@ protected:
 
 	int groupFrame;
 	int attackFrame;
+	int retaliateFrame;
 
+	bool isRetaliateRole = false;
 	bool isDisengageAllowed = false;
 	bool isFightGather = false;
 
