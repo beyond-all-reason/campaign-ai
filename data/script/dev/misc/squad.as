@@ -248,6 +248,13 @@ class Request {
 		slots.resize(0);
 	}
 
+	void ClearForNewTask() {
+		for (uint i = 0; i < slots.length(); ++i) {
+			if (slots[i].state == ESlotState::ASSIGNED)
+				slots[i].state = ESlotState::BUILT;
+		}
+	}
+
 	bool IsGathering() const {
 		for (uint i = 0; i < slots.length(); ++i) {
 			if (slots[i].state != ESlotState::ASSIGNED && slots[i].state != ESlotState::REMOVED)
@@ -804,6 +811,7 @@ class Manager {
 		if (squad.state == ESquadState::GATHERING) {  // the next unit gets a new task
 			taskToSquad.erase(task.id);
 			@squad.task = null;
+			squad.req.ClearForNewTask();
 		} else
 			DisbandSquad(squad);
 		return true;
