@@ -26,9 +26,6 @@
 #include "task/fighter/ScoutTask.h"
 #include "task/fighter/RaidTask.h"
 #include "task/fighter/AttackTask.h"
-#include "task/fighter/BombTask.h"
-#include "task/fighter/ArtilleryTask.h"
-#include "task/fighter/AntiAirTask.h"
 #include "task/fighter/AntiHeavyTask.h"
 #include "task/fighter/SupportTask.h"
 #include "task/static/SuperTask.h"
@@ -642,18 +639,18 @@ IFighterTask* CMilitaryManager::Enqueue(const TaskF::SFightTask& ti)
 		} break;
 		case IFighterTask::FightType::ATTACK: {
 			const float mod = (float)rand() / RAND_MAX * attackMod.len + attackMod.min;
-			task = new CAttackTask(this, minAttackers, 0.8f / mod);
+			task = new CAttackTask(this, ti.type, minAttackers, 0.8f / mod);
 		} break;
 		case IFighterTask::FightType::BOMB: {
 			const float mod = (float)rand() / RAND_MAX * attackMod.len + attackMod.min;
-			task = new CBombTask(this, 2.0f / mod);
+			task = new CAttackTask(this, ti.type, 0.f, 2.0f / mod);
 		} break;
 		case IFighterTask::FightType::ARTY: {
-			task = new CArtilleryTask(this);
+			task = new CAttackTask(this, ti.type, 0.f, 1.f);
 		} break;
 		case IFighterTask::FightType::AA: {
 			const float mod = (float)rand() / RAND_MAX * attackMod.len + attackMod.min;
-			task = new CAntiAirTask(this, 1.0f / mod);
+			task = new CAttackTask(this, ti.type, 0.f, 1.0f / mod);
 		} break;
 		case IFighterTask::FightType::AH: {
 			const float mod = (float)rand() / RAND_MAX * attackMod.len + attackMod.min;

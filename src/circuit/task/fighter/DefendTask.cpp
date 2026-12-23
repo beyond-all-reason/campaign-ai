@@ -393,7 +393,10 @@ bool CDefendTask::FindTargetScripted()
 	const int noChaseCat = cdef->GetNoChaseCategory();
 
 	const AIFloat3& basePos = circuit->GetSetupManager()->GetBasePos();
-	const float sqBaseRange = SQUARE(circuit->GetMilitaryManager()->GetBaseDefRange());
+	const float baseRange = (baseDefRange < 0.f)
+			? circuit->GetMilitaryManager()->GetBaseDefRange()
+			: baseDefRange;
+	const float sqBaseRange = SQUARE(baseRange);
 
 	CEnemyInfo* bestTarget = nullptr;
 	float minSqDist = std::numeric_limits<float>::max();

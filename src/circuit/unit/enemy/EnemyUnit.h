@@ -29,8 +29,8 @@ struct SEnemyData {
 	using RangeArray = std::array<int, static_cast<CCircuitDef::ThreatT>(CCircuitDef::ThreatType::_SIZE_)>;
 
 	enum LosMask: char {NONE   = 0x00,
-						LOS    = 0x01, RADAR = 0x02, HIDDEN = 0x04, NEUTRAL = 0x08,
-						IGNORE = 0x08, DYING = 0x20, DEAD   = 0x40};
+						LOS    = 0x01, RADAR   = 0x02, HIDDEN = 0x04, NEUTRAL = 0x08,
+						IGNORE = 0x08, DROPPED = 0x20, DEAD   = 0x40};
 	using LM = std::underlying_type<LosMask>::type;
 
 	CCircuitDef* cdef;
@@ -71,7 +71,7 @@ struct SEnemyData {
 	void SetHidden()    { losStatus |= LosMask::HIDDEN; }
 	void SetNeutral()   { losStatus |= LosMask::NEUTRAL; }
 	void SetIgnore()    { losStatus |= LosMask::IGNORE; }
-	void SetDying()     { losStatus |= LosMask::DYING | LosMask::HIDDEN; }
+	void SetDropped()   { losStatus |= LosMask::DROPPED | LosMask::HIDDEN; }
 	void SetDead()      { losStatus |= LosMask::DEAD | LosMask::HIDDEN; }
 	void ClearInLOS()   { losStatus &= ~LosMask::LOS; }
 	void ClearInRadar() { losStatus &= ~LosMask::RADAR; }
@@ -86,7 +86,7 @@ struct SEnemyData {
 	bool IsHidden()         const { return losStatus & (LosMask::HIDDEN | LosMask::NEUTRAL | LosMask::IGNORE); }
 	bool IsNeutral()        const { return losStatus & LosMask::NEUTRAL; }
 	bool IsIgnore()         const { return losStatus & (LosMask::IGNORE | LosMask::NEUTRAL); }
-	bool IsDying()          const { return losStatus & LosMask::DYING; }
+	bool IsDropped()        const { return losStatus & LosMask::DROPPED; }
 	bool IsDead()           const { return losStatus & LosMask::DEAD; }
 };
 
@@ -160,7 +160,7 @@ public:
 	void SetHidden()    { data.SetHidden(); }
 	void SetNeutral()   { data.SetNeutral(); }
 	void SetIgnore()    { data.SetIgnore(); }
-	void SetDying()     { data.SetDying(); }
+	void SetDropped()   { data.SetDropped(); }
 	void SetDead()      { data.SetDead(); }
 	void ClearInLOS()   { data.ClearInLOS(); }
 	void ClearInRadar() { data.ClearInRadar(); }
@@ -175,7 +175,7 @@ public:
 	bool IsHidden()         const { return data.IsHidden(); }
 	bool IsNeutral()        const { return data.IsNeutral(); }
 	bool IsIgnore()         const { return data.IsIgnore(); }
-	bool IsDying()          const { return data.IsDying(); }
+	bool IsDropped()        const { return data.IsDropped(); }
 	bool IsDead()           const { return data.IsDead(); }
 
 	const SEnemyData GetData() const { return data; }

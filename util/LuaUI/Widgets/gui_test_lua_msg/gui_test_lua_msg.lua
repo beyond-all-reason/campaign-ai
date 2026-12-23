@@ -393,6 +393,14 @@ function widget:AssembleSquad()
     Spring.SendSkirmishAIMessage(teamID1, msg)
     dm_handle.selectedWave = assambleSquadID
 end
+function widget:FinishSquad()
+    if dm_handle.selectedWave then
+        local msg = aiMsg.MsgBuilder.new()
+            :cmdValue(aiMsg.Topic.SQUAD_REQUEST_FINISH, dm_handle.selectedWave)
+            :toString()
+        Spring.SendSkirmishAIMessage(teamID1, msg)
+    end
+end
 
 function widget:SendSameSpeed(isSame)
     local squadID = 10
@@ -446,24 +454,12 @@ function widget:SendTaskAttack()
         SetSquadTask(dm_handle.selectedWave, aiMsg.Task.ATTACK)
     end
 end
-function widget:SendTaskBomb()
+function widget:SendRetreat()
     if dm_handle.selectedWave then
-        SetSquadTask(dm_handle.selectedWave, aiMsg.Task.BOMBER)
-    end
-end
-function widget:SendTaskArty()
-    if dm_handle.selectedWave then
-        SetSquadTask(dm_handle.selectedWave, aiMsg.Task.ARTILLERY)
-    end
-end
-function widget:SendTaskAA()
-    if dm_handle.selectedWave then
-        SetSquadTask(dm_handle.selectedWave, aiMsg.Task.ANTI_AIR)
-    end
-end
-function widget:SendTaskSupport()
-    if dm_handle.selectedWave then
-        SetSquadTask(dm_handle.selectedWave, aiMsg.Task.SUPPORT)
+        local msg = aiMsg.MsgBuilder.new()
+            :cmdValue(aiMsg.Topic.SQUAD_RETREAT, dm_handle.selectedWave)
+            :toString()
+        Spring.SendSkirmishAIMessage(teamID1, msg)
     end
 end
 

@@ -24,10 +24,6 @@ enum ESquadTask {
 	SCOUT     = 2,
 	RAID      = 3,
 	ATTACK    = 4,
-	BOMBER    = 5,
-	ARTILLERY = 6,
-	ANTI_AIR  = 7,
-	SUPPORT   = 8,
 }
 
 enum ESquadPath {
@@ -43,6 +39,9 @@ enum ESquadState {CREATED, FINISHED}
 const int TASK_NO_TAG = 0;
 const int TASK_SQUAD_TAG = 42;
 
+// NOTE: CDefendTask stops its leader within SQUARE_SIZE * 32 of the task position, or up to two path squares short
+const float RETREAT_ARRIVE_RANGE = SQUARE_SIZE * 64.f;
+
 
 class Squad {
 	Squad(Request@ p_req) {
@@ -51,6 +50,7 @@ class Squad {
 	}
 
 	private void ChangeTask(SFightTask& in data) {
+		mgr.EndRetreat(this);
 		mgr.ClearTaskToSquad(task.id);
 		IUnitTask@ newTask = aiMilitaryMgr.Enqueue(data);
 		newTask.tag = TASK_SQUAD_TAG;
@@ -70,6 +70,29 @@ class Squad {
 		mgr.SetTaskToSquad(task.id, this);
 	}
 
+	// A squad whose units all have the bomber, anti-air, artillery, or support role attacks as that role does.
+	private Task::FightType GetAttackFightType() {
+		array<CCircuitUnit@>@ units = task.GetUnits();
+		if (units.length() == 0)
+			return Task::FightType::ATTACK;
+
+		Type role = ai.GetBindedRole(units[0].circuitDef.GetMainRole());
+		for (uint i = 1; i < units.length(); ++i) {
+			if (ai.GetBindedRole(units[i].circuitDef.GetMainRole()) != role)
+				return Task::FightType::ATTACK;
+		}
+
+		if (role == RT::BOMBER)
+			return Task::FightType::BOMB;
+		if (role == RT::AA)
+			return Task::FightType::AA;
+		if (role == RT::ARTY)
+			return Task::FightType::ARTY;
+		if (role == RT::SUPPORT)
+			return Task::FightType::SUPPORT;
+		return Task::FightType::ATTACK;
+	}
+
 	void SetTask(int type) {
 		switch (type) {
 		case ESquadTask::DEFEND: {
@@ -82,19 +105,7 @@ class Squad {
 			ChangeTask(TaskF::Common(Task::FightType::RAID));
 		} break;
 		case ESquadTask::ATTACK: {
-			ChangeTask(TaskF::Common(Task::FightType::ATTACK));
-		} break;
-		case ESquadTask::BOMBER: {
-			ChangeTask(TaskF::Common(Task::FightType::BOMB));
-		} break;
-		case ESquadTask::ARTILLERY: {
-			ChangeTask(TaskF::Common(Task::FightType::ARTY));
-		} break;
-		case ESquadTask::ANTI_AIR: {
-			ChangeTask(TaskF::Common(Task::FightType::AA));
-		} break;
-		case ESquadTask::SUPPORT: {
-			ChangeTask(TaskF::Common(Task::FightType::SUPPORT));
+			ChangeTask(TaskF::Common(GetAttackFightType()));
 		} break;
 		default: break;
 		}
@@ -113,23 +124,33 @@ class Squad {
  		ChangeTask(TaskF::Guard(vipId));
 	}
 
+	// The whole squad pulls back to the base: no targets on the way, no unit leaves it on low health.
+	void Retreat() {
+		ChangeTask(TaskF::Defend(Task::FightType::ATTACK, MAX_POWER));
+		IFighterTask@ fighterTask = cast<IFighterTask>(task);
+		fighterTask.SetTargetPos(aiSetupMgr.basePos);
+		fighterTask.attackRange = 0.f;
+		fighterTask.baseDefRange = 0.f;
+		fighterTask.retreat = 0.f;
+	}
+
 	void SetPosition(const AIFloat3& in pos) {
-		if (task.GetType() == Task::Type::FIGHTER)
+		if (task.GetType() == Task::Type::FIGHTER && !mgr.IsRetreating(this))
 			cast<IFighterTask>(task).SetTargetPos(pos);
 	}
 
 	void SetAttackRange(float range) {
-		if (task.GetType() == Task::Type::FIGHTER)
+		if (task.GetType() == Task::Type::FIGHTER && !mgr.IsRetreating(this))
 			cast<IFighterTask>(task).attackRange = range;
 	}
 
 	void SetRetreat(float value) {
-		if (task.GetType() == Task::Type::FIGHTER)
+		if (task.GetType() == Task::Type::FIGHTER && !mgr.IsRetreating(this))
 			cast<IFighterTask>(task).retreat = value;
 	}
 
 	void SetPriorityTarget(Id enemyId) {
-		if (task.GetType() == Task::Type::FIGHTER && state == ESquadState::FINISHED)
+		if (task.GetType() == Task::Type::FIGHTER && state == ESquadState::FINISHED && !mgr.IsRetreating(this))
 			cast<IFighterTask>(task).vipTargetId = enemyId;
 	}
 
@@ -179,6 +200,17 @@ class Request {
 		for (auto it = recruitTasks.begin(); it++;) {
 			mgr.ClearBuildTaskToReq(it.current());
 			aiFactoryMgr.GetTaskById(it.current()).Abort();
+		}
+		recruitTasks.clear();
+	}
+
+	// A unit in production is built to the end, but does not join the squad
+	void ClearForFinish() {
+		for (auto it = recruitTasks.begin(); it++;) {
+			mgr.ClearBuildTaskToReq(it.current());
+			IUnitTask@ task = aiFactoryMgr.GetTaskById(it.current());
+			if (cast<IBuilderTask>(task).target is null)
+				task.Abort();
 		}
 		recruitTasks.clear();
 	}
@@ -382,6 +414,7 @@ class Manager {
 		for (auto it = req.unitDefs.begin(); it++;)
 			PlaceOrder(selSquad, ai.GetCircuitDef(it.current_key()), it.current_value());
 		if (selSquad.task !is null) {  // PlaceOrder could add existing unit and a task
+			EndRetreat(selSquad);
 			selSquad.state = ESquadState::CREATED;  // finishes again once it has the units
 			CheckSquadFinished(selSquad, selSquad.task.GetUnitCount());
 		}
@@ -472,6 +505,7 @@ class Manager {
 		squads.erase(squad.id);
 		if (squad.repeatFrame >= 0)
 			delayedSquads.removeAt(delayedSquads.findByRef(squad));
+		EndRetreat(squad);
 		if (squad.task !is null) {
 			taskToSquad.erase(squad.task.id);
 			squad.task.Abort();
@@ -501,6 +535,32 @@ class Manager {
 		return true;
 	}
 
+	// Invoked by LuaMsg::Manager::SquadFinish
+	bool FinishSquadId(Id squadId) {
+		bool success;
+		Squad@ squad = squads.find(squadId, success);
+		if (!success)
+			return false;
+
+		// NOTE: The state of a squad that waits to regather is still FINISHED
+		if (squad.task is null) {
+			AiLog("Squad " + squadId + ": has no units yet and keeps gathering");
+			return false;
+		}
+		if (squad.state == ESquadState::FINISHED)
+			return false;
+
+		Request@ req = squad.req;
+		req.ClearForFinish();
+		for (auto it = req.unitDefs.begin(); it++;) {
+			Amount@ am = it.current_value();
+			am.assignedCount = am.amount;  // no more units join until the squad regathers
+		}
+		req.unitNum = squad.task.GetUnitCount();
+		CheckSquadFinished(squad, req.unitNum);
+		return true;
+	}
+
 	private int PickRepeatDelay(const Request@ req) {
 		int minFrames = req.repeatDelay - req.repeatDelayVariance;
 		int maxFrames = req.repeatDelay + req.repeatDelayVariance;
@@ -521,6 +581,7 @@ class Manager {
 
 	private void RepeatRequest(Squad@ squad) {
 		Request@ req = squad.req;
+		EndRetreat(squad);
 		if (squad.task !is null) {
 			taskToSquad.erase(squad.task.id);
 			squad.task.Abort();
@@ -548,6 +609,18 @@ class Manager {
 			delayedSquads.removeAt(i);
 			squad.repeatFrame = -1;
 			RegatherSquad(squad);
+		}
+
+		for (uint i = 0; i < retreatingSquads.length();) {
+			Squad@ squad = retreatingSquads[i];
+			const AIFloat3 basePos = aiSetupMgr.basePos;
+			cast<IFighterTask>(squad.task).SetTargetPos(basePos);  // the base can move
+			if (!IsAnyUnitInRange(squad, basePos, RETREAT_ARRIVE_RANGE)) {
+				++i;
+				continue;
+			}
+			EndRetreat(squad);
+			LuaMsg::mgr.SigSquadRetreated(squad.id);
 		}
 	}
 
@@ -802,6 +875,45 @@ class Manager {
 		return true;
 	}
 
+	// Invoked by LuaMsg::Manager::SquadRetreat
+	bool RetreatSquadId(Id squadId) {
+		bool success;
+		Squad@ squad = squads.find(squadId, success);
+		// NOTE: Not for a squad that is gathering, waiting to regather, or retreating already
+		if (!success || squad.task is null || squad.state != ESquadState::FINISHED || IsRetreating(squad))
+			return false;
+
+		squad.Retreat();
+		retreatingSquads.insertLast(squad);
+		return true;
+	}
+
+	// Every way out of a retreat: arrival, a new task, a new composition, the end of the squad
+	void EndRetreat(Squad@ squad) {
+		int idx = retreatingSquads.findByRef(squad);
+		if (idx < 0)
+			return;
+
+		retreatingSquads.removeAt(idx);
+		IFighterTask@ fighterTask = cast<IFighterTask>(squad.task);
+		fighterTask.attackRange = squad.req.attackRange;
+		fighterTask.baseDefRange = -1.f;
+		fighterTask.retreat = squad.req.retreat;
+	}
+
+	bool IsRetreating(Squad@ squad) {
+		return retreatingSquads.findByRef(squad) >= 0;
+	}
+
+	private bool IsAnyUnitInRange(Squad@ squad, const AIFloat3& in pos, float range) {
+		array<CCircuitUnit@>@ units = squad.task.GetUnits();
+		for (uint i = 0; i < units.length(); ++i) {
+			if (units[i].GetPos(ai.frame).IsInRange(pos, range))
+				return true;
+		}
+		return false;
+	}
+
 	// Invoked by Military::AiTaskZoneChanged
 	void SquadZoneChanged(CCircuitUnit@ unit, int srcZoneId, int dstZoneId) {
 		bool success;
@@ -832,6 +944,7 @@ class Manager {
 	private map<Id, Request@> buildTaskToReq;  // CRecruitTask.id => Request
 	private map<Id, Squad@> taskToSquad;  // ISquadTask.id => Squad
 	private array<Squad@> delayedSquads;  // waiting to regather
+	private array<Squad@> retreatingSquads;  // on their way to the base
 
 	private Squad@ selSquad = null;  // Selected state
 	// Selected by unknown request IDs; registered in ComposeRequest or AssembleSquad

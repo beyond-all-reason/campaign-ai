@@ -62,6 +62,7 @@ class Manager {
 			{formatInt(ELuaMsg::ENABLE_UNITS_CONTROL), LuaMsgFunc(this.EnableUnitsControl)},
 			{formatInt(ELuaMsg::DISABLE_UNITS_CONTROL), LuaMsgFunc(this.DisableUnitsControl)},
 			{formatInt(ELuaMsg::SET_AI_STATE), LuaMsgFunc(this.SetAiState)},
+			{formatInt(ELuaMsg::UPDATE_CEASEFIRES), LuaMsgFunc(this.UpdateCeasefires)},
 
 			{formatInt(ELuaMsg::SET_UNITDEF_RETREAT_HP), LuaMsgFunc(this.SetUnitDefRetreat)},
 			{formatInt(ELuaMsg::SET_FACTORY_ACTIVE), LuaMsgFunc(this.SetFactoryActive)},
@@ -86,6 +87,7 @@ class Manager {
 			{formatInt(ELuaMsg::SQUAD_REQUEST_CANCEL), LuaMsgFunc(this.SquadRequestCancel)},
 			{formatInt(ELuaMsg::SQUAD_REQUEST_PARAMS), LuaMsgFunc(this.SquadRequestParams)},
 			{formatInt(ELuaMsg::SQUAD_REQUEST_ASSEMBLE), LuaMsgFunc(this.SquadRequestAssemble)},
+			{formatInt(ELuaMsg::SQUAD_REQUEST_FINISH), LuaMsgFunc(this.SquadFinish)},
 
 			{formatInt(ELuaMsg::SQUAD_ID), LuaMsgFunc(this.SelectSquadId)},
 			{formatInt(ELuaMsg::SQUAD_DISBAND), LuaMsgFunc(this.SquadDisband)},
@@ -93,6 +95,7 @@ class Manager {
 			{formatInt(ELuaMsg::SQUAD_PARAMS), LuaMsgFunc(this.SquadParams)},
 			{formatInt(ELuaMsg::SQUAD_PATH_PARAMS), LuaMsgFunc(this.SquadPathParams)},
 			{formatInt(ELuaMsg::SQUAD_ESCORT), LuaMsgFunc(this.SquadEscort)},
+			{formatInt(ELuaMsg::SQUAD_RETREAT), LuaMsgFunc(this.SquadRetreat)},
 
 			{formatInt(ELuaMsg::BUILD_REGION_ID), LuaMsgFunc(this.MakeBuildRegion)},
 			{formatInt(ELuaMsg::BUILD_REGION_CLEAR), LuaMsgFunc(this.BuildRegionClear)},
@@ -236,6 +239,10 @@ class Manager {
 		} break;
 		default: break;
 		}
+	}
+
+	void UpdateCeasefires(const array<string>& in params) {
+		ai.UpdateCeasefires();
 	}
 
 	void SetUnitDefRetreat(const array<string>& in params) {
@@ -438,6 +445,10 @@ class Manager {
 		Squad::mgr.AssembleSquad(params);
 	}
 
+	void SquadFinish(const array<string>& in params) {
+		Squad::mgr.FinishSquadId(parseInt(params[0]));
+	}
+
 	// Squad
 	void SelectSquadId(const array<string>& in params) {
 		Squad::mgr.SelectSquad(parseInt(params[0]));
@@ -461,6 +472,10 @@ class Manager {
 
 	void SquadEscort(const array<string>& in params) {
 		Squad::mgr.SetSquadEscort(params);
+	}
+
+	void SquadRetreat(const array<string>& in params) {
+		Squad::mgr.RetreatSquadId(parseInt(params[0]));
 	}
 
 	// Region
@@ -513,6 +528,10 @@ class Manager {
 
 	void SigSquadDisbanded(Id squadId, bool isRepeated) {
 		Signal(ESignal::SQUAD_DISBANDED, squadId, isRepeated ? 1 : 0);
+	}
+
+	void SigSquadRetreated(Id squadId) {
+		Signal(ESignal::SQUAD_RETREATED, squadId);
 	}
 
 	void SigRegionEnter(Id regionId, Id squadId) {

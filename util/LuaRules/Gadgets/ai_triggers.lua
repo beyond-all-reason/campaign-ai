@@ -56,6 +56,12 @@ local triggers = {
 		local squadID, isRepeated = dataStr:match("^(%d+);(%d)$")
 		Spring.Echo("Squad Disbanded: " .. squadID .. (isRepeated == "1" and " (gathers again)" or " (gone)"))
 	end,
+
+	[tostring(aiMsg.Signal.SQUAD_RETREATED)] = function(teamID, dataStr)
+		-- "ai_squad_retreated:<squadID>"
+		local squadID = tonumber(dataStr)
+		Spring.Echo("Squad Retreated: " .. squadID)
+	end,
 }
 
 local function HandleAiCall(cmd, teamID, dataStr)

@@ -207,7 +207,7 @@ void CMapManager::EnemyLeaveRadar(CEnemyUnit* enemy)
 	enemy->ClearInRadar();
 }
 
-bool CMapManager::EnemyDestroyed(CEnemyUnit* enemy)
+bool CMapManager::EnemyDropped(CEnemyUnit* enemy)
 {
 	const bool isKnown = enemy->IsKnown(circuit->GetLastFrame());
 

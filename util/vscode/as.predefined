@@ -554,6 +554,7 @@ class CCircuitAI{
 	void GiveUnits(const CCircuitUnit@[]@, int);
 	bool UnitControl(CCircuitUnit@, bool);
 	bool UnitControl(int, bool);
+	void UpdateCeasefires();
 	CCircuitUnit@ GetUnitInRange(const AIFloat3&in, float, int, int, int);
 	CCircuitUnit@[]@ GetUnits(bool isMobile) const;
 	string CallRules(const string&in);
@@ -728,6 +729,7 @@ class IFighterTask{
 	float attackRange;
 	float retreat;
 	float groupRange;
+	float baseDefRange;
 	float goalRange;
 	float ignoreThreat;
 	float avoidThreat;
@@ -760,6 +762,7 @@ class ISquadTask{
 	float attackRange;
 	float retreat;
 	float groupRange;
+	float baseDefRange;
 	float goalRange;
 	float ignoreThreat;
 	float avoidThreat;
@@ -792,6 +795,7 @@ class CDefendTask{
 	float attackRange;
 	float retreat;
 	float groupRange;
+	float baseDefRange;
 	float goalRange;
 	float ignoreThreat;
 	float avoidThreat;
@@ -822,6 +826,7 @@ class CSuperTask{
 	float attackRange;
 	float retreat;
 	float groupRange;
+	float baseDefRange;
 	float goalRange;
 	float ignoreThreat;
 	float avoidThreat;

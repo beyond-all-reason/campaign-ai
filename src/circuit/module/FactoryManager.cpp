@@ -609,7 +609,8 @@ void CFactoryManager::ReadConfig()
 			++itemsAmount;
 		}
 		if (facDef.buildDefs.empty()) {
-			continue;  // ignore empty factory
+			circuit->LOG("CONFIG %s: factory '%s' has no buildable unit, the AI ignores it", cfgName.c_str(), fac.c_str());
+			continue;
 		}
 		facDef.landDef = landDef;
 		facDef.waterDef = waterDef;

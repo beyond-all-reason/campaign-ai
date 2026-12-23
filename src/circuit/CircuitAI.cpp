@@ -384,7 +384,7 @@ int CCircuitAI::HandleGameEvent(int topic, const void* data)
 			struct SEnemyDestroyedEvent* evt = (struct SEnemyDestroyedEvent*)data;
 			CEnemyInfo* enemy = GetEnemyInfo(evt->enemy);
 			if (enemy != nullptr) {
-				allyTeam->DyingEnemy(enemy->GetData(), lastFrame);
+				allyTeam->DropEnemy(enemy->GetData(), lastFrame);
 				ret = 0;
 			} else {
 				ret = ERROR_ENEMY_DESTROYED;
@@ -537,7 +537,7 @@ int CCircuitAI::HandleInactiveEvent(int topic, const void* data)
 			destroyed.clear();
 			lastFrame = evt->frame;
 
-			UpdateDyingEnemies();
+			UpdateDroppedEnemies();
 
 			allyTeam->Update(this);
 
@@ -591,7 +591,7 @@ int CCircuitAI::HandleInactiveEvent(int topic, const void* data)
 			struct SEnemyDestroyedEvent* evt = (struct SEnemyDestroyedEvent*)data;
 			CEnemyInfo* enemy = GetEnemyInfo(evt->enemy);
 			if (enemy != nullptr) {
-				allyTeam->DyingEnemy(enemy->GetData(), lastFrame);
+				allyTeam->DropEnemy(enemy->GetData(), lastFrame);
 				ret = 0;
 			} else {
 				ret = ERROR_ENEMY_DESTROYED;
@@ -924,7 +924,7 @@ int CCircuitAI::Update(int frame)
 		garbage.erase(unit);  // NOTE: UnregisterTeamUnit may erase unit
 	}
 
-	UpdateDyingEnemies();
+	UpdateDroppedEnemies();
 
 	allyTeam->Update(this);
 
@@ -1279,7 +1279,7 @@ int CCircuitAI::UnitGiven(ICoreUnit::Id unitId, int oldTeamId, int newTeamId)
 {
 	CEnemyInfo* enemy = GetEnemyInfo(unitId);
 	if (enemy != nullptr) {
-		allyTeam->DyingEnemy(enemy->GetData(), lastFrame);
+		allyTeam->DropEnemy(enemy->GetData(), lastFrame);
 	}
 
 	// it might not have been given to us! Could have been given to another team
@@ -1384,9 +1384,9 @@ int CCircuitAI::EnemyDamaged(CEnemyInfo* enemy)
 	return 0;  // signaling: OK
 }
 
-int CCircuitAI::EnemyDestroyed(CEnemyInfo* enemy)
+int CCircuitAI::EnemyDropped(CEnemyInfo* enemy)
 {
-	allyTeam->EnemyDestroyed(enemy->GetData(), this);
+	allyTeam->EnemyDropped(enemy->GetData(), this);
 
 	militaryManager->DelPointOfInterest(enemy);
 
@@ -1718,12 +1718,29 @@ bool CCircuitAI::UnitControl(CCircuitUnit* unit, bool isEnable)
 	return true;
 }
 
-void CCircuitAI::UpdateDyingEnemies()
+void CCircuitAI::UpdateCeasefires()
 {
-	for (const CEnemyUnit* data : allyTeam->GetDyingEnemies()) {
+	for (auto& kv : enemyInfos) {
+		CEnemyInfo* enemy = kv.second;
+		const int enemyAllyTeamId = enemy->GetUnit()->GetAllyTeam();  // -1 when out of sight and not allied
+		if (enemyAllyTeamId < 0) {
+			continue;
+		}
+		const bool isMutualCeasefire = game->IsAllied(allyTeamId, enemyAllyTeamId)
+			&& game->IsAllied(enemyAllyTeamId, allyTeamId);
+		if (isMutualCeasefire) {
+			allyTeam->DropEnemy(enemy->GetData(), lastFrame);
+		}
+	}
+	InvalidateEnemies();
+}
+
+void CCircuitAI::UpdateDroppedEnemies()
+{
+	for (const CEnemyUnit* data : allyTeam->GetDroppedEnemies()) {
 		CEnemyInfo* enemy = GetEnemyInfo(data->GetId());
 		if (enemy != nullptr) {  // EnemyDestroyed right after UpdateEnemyDatas but before this Update
-			EnemyDestroyed(enemy);
+			EnemyDropped(enemy);
 			UnregisterEnemyInfo(enemy);
 		}
 	}

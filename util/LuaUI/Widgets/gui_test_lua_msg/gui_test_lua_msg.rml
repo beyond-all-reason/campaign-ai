@@ -73,6 +73,7 @@
                     <button onclick="widget:SendCompose2Squad2()">Comp2 Tanks</button>
                     <button onclick="widget:SendCompose3Squad2()">Comp2 Std</button>
                     <button onclick="widget:AssembleSquad()">Assemble Squad</button>
+                    <button onclick="widget:FinishSquad()">Finish Squad</button>
                     <button onclick="widget:SendSameSpeed(true)">Same speed</button>
                     <button onclick="widget:SendSameSpeed(false)">Max speed</button>
                     <button onclick="widget:SendRegroupRange(200)">Small re-group</button>
@@ -83,10 +84,7 @@
                     <button onclick="widget:SendTaskScout()">scout</button>
                     <button onclick="widget:SendTaskRaid()">raid</button>
                     <button onclick="widget:SendTaskAttack()">attack</button>
-                    <button onclick="widget:SendTaskBomb()">bomb</button>
-                    <button onclick="widget:SendTaskArty()">arty</button>
-                    <button onclick="widget:SendTaskAA()">AA</button>
-                    <button onclick="widget:SendTaskSupport()">support</button>
+                    <button onclick="widget:SendRetreat()">retreat</button>
                 </div>
                 <div class="grid commands">
                     <button onclick="widget:SetPathParamThreat()">set path param</button>

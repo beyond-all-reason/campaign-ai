@@ -1,69 +1,24 @@
 /*
- * ArtilleryTask.cpp
+ * ArtilleryTask.inl
  *
  *  Created on: Jan 6, 2016
  *      Author: rlcevg
  */
 
-#include "task/fighter/ArtilleryTask.h"
-#include "map/ThreatMap.h"
-#include "module/MilitaryManager.h"
-#include "setup/SetupManager.h"
-#include "terrain/TerrainManager.h"
-#include "terrain/path/PathFinder.h"
-#include "terrain/path/QueryPathMulti.h"
-#include "unit/action/FightAction.h"
-#include "unit/action/MoveAction.h"
-#include "unit/enemy/EnemyUnit.h"
-#include "unit/CircuitUnit.h"
-#include "CircuitAI.h"
-#include "util/Utils.h"
+// The artillery role of CAttackTask, included into AttackTask.cpp. Each unit picks its own target.
 
-#include "spring/SpringMap.h"
-
-#include "AISCommands.h"
-
-namespace circuit {
-
-using namespace springai;
-
-CArtilleryTask::CArtilleryTask(ITaskModule* mgr)
-		: IFighterTask(mgr, FightType::ARTY, 1.f)
-{
-	position = manager->GetCircuit()->GetSetupManager()->GetBasePos();
-}
-
-CArtilleryTask::~CArtilleryTask()
-{
-}
-
-bool CArtilleryTask::CanAssignTo(CCircuitUnit* unit) const
+bool CAttackTask::CanAssignToArtillery(CCircuitUnit* unit) const
 {
 	return units.empty() && unit->GetCircuitDef()->IsRoleArty();
 }
 
-void CArtilleryTask::AssignTo(CCircuitUnit* unit)
+void CAttackTask::OnArtilleryAssigned(CCircuitUnit* unit)
 {
-	IFighterTask::AssignTo(unit);
-
 	unit->CmdSetMoveState(CCircuitDef::MoveType::HOLD_POS);
-
-	int squareSize = manager->GetCircuit()->GetPathfinder()->GetSquareSize();
-	CCircuitDef* cdef = unit->GetCircuitDef();
-	ITravelAction* travelAction;
-	if (cdef->IsAttrSiege()) {
-		travelAction = new CFightAction(unit, squareSize);
-	} else {
-		travelAction = new CMoveAction(unit, squareSize);
-	}
-	unit->PushTravelAct(travelAction);
-	travelAction->StateWait();
-	unit->SetAllowedToJump(cdef->IsAbleToJump() && cdef->IsAttrJump());
 }
 
-void CArtilleryTask::RemoveAssignee(CCircuitUnit* unit)
+void CAttackTask::OnArtilleryRemoved(CCircuitUnit* unit)
 {
-	IFighterTask::RemoveAssignee(unit);
 	if (units.empty()) {
 		manager->AbortTask(this);
 	}
@@ -71,30 +26,25 @@ void CArtilleryTask::RemoveAssignee(CCircuitUnit* unit)
 	unit->CmdSetMoveState(unit->GetCircuitDef()->GetMoveState());  // default: CCircuitDef::MoveType::MANEUVRE
 }
 
-void CArtilleryTask::Start(CCircuitUnit* unit)
-{
-	Execute(unit);
-}
-
-void CArtilleryTask::Update()
+void CAttackTask::UpdateArtillery()
 {
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
 
-	if (++updCount % 4 == 0) {
+	if (updCount % 4 == 0) {
 		for (CCircuitUnit* unit : units) {
-			Execute(unit);
+			ExecuteArtillery(unit);
 		}
 	} else {
 		for (CCircuitUnit* unit : units) {
 			if (unit->IsForceUpdate(frame)) {
-				Execute(unit);
+				ExecuteArtillery(unit);
 			}
 		}
 	}
 }
 
-void CArtilleryTask::Execute(CCircuitUnit* unit)
+void CAttackTask::ExecuteArtillery(CCircuitUnit* unit)
 {
 	if (unit->Blocker() != nullptr) {
 		return;  // Do not interrupt current action
@@ -103,7 +53,7 @@ void CArtilleryTask::Execute(CCircuitUnit* unit)
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
 	const AIFloat3& pos = unit->GetPos(frame);
-	CEnemyInfo* bestTarget = FindTarget(unit, pos);
+	CEnemyInfo* bestTarget = FindArtilleryTarget(unit, pos);
 
 	if (bestTarget != nullptr) {
 		unit->GetTravelAct()->StateWait();
@@ -124,7 +74,7 @@ void CArtilleryTask::Execute(CCircuitUnit* unit)
 	}
 
 	if (enemyPositions.empty()) {
-		FallbackSafePos(unit);
+		FallbackArtillerySafePos(unit);
 		return;
 	}
 
@@ -139,19 +89,18 @@ void CArtilleryTask::Execute(CCircuitUnit* unit)
 	pathQueries[unit] = query;
 
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
-		this->ApplyTargetPath(static_cast<const CQueryPathMulti*>(query));
+		this->ApplyArtilleryTargetPath(static_cast<const CQueryPathMulti*>(query));
 	});
 }
 
-void CArtilleryTask::OnUnitIdle(CCircuitUnit* unit)
+void CAttackTask::OnArtilleryIdle(CCircuitUnit* unit)
 {
-	IFighterTask::OnUnitIdle(unit);
 	if (units.find(unit) != units.end()) {
 		RemoveAssignee(unit);
 	}
 }
 
-CEnemyInfo* CArtilleryTask::FindTarget(CCircuitUnit* unit, const AIFloat3& pos)
+CEnemyInfo* CAttackTask::FindArtilleryTarget(CCircuitUnit* unit, const AIFloat3& pos)
 {
 	CCircuitAI* circuit = manager->GetCircuit();
 	CThreatMap* threatMap = circuit->GetThreatMap();
@@ -270,29 +219,29 @@ CEnemyInfo* CArtilleryTask::FindTarget(CCircuitUnit* unit, const AIFloat3& pos)
 	// Return: <target>, startPos=pos, enemyPositions
 }
 
-void CArtilleryTask::ApplyTargetPath(const CQueryPathMulti* query)
+void CAttackTask::ApplyArtilleryTargetPath(const CQueryPathMulti* query)
 {
 	const std::shared_ptr<CPathInfo>& pPath = query->GetPathInfo();
 	CCircuitUnit* unit = query->GetUnit();
 
 	if (!pPath->posPath.empty()) {
 		if (manager->GetCircuit()->GetThreatMap()->GetThreatAt(pPath->posPath.back()) > THREAT_MIN) {
-			FallbackSafePos(unit);
+			FallbackArtillerySafePos(unit);
 		} else {
 			position = pPath->posPath.back();
 			unit->GetTravelAct()->SetPath(pPath);
 		}
 	} else {
-		FallbackSafePos(unit);
+		FallbackArtillerySafePos(unit);
 	}
 }
 
-void CArtilleryTask::FallbackSafePos(CCircuitUnit* unit)
+void CAttackTask::FallbackArtillerySafePos(CCircuitUnit* unit)
 {
 	CCircuitAI* circuit = manager->GetCircuit();
 	circuit->GetMilitaryManager()->FillSafePos(unit, urgentPositions);
 	if (urgentPositions.empty()) {
-		Fallback(unit, false);
+		FallbackArtillery(unit, false);
 		return;
 	}
 
@@ -306,11 +255,11 @@ void CArtilleryTask::FallbackSafePos(CCircuitUnit* unit)
 	pathQueries[unit] = query;
 
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
-		this->ApplySafePos(static_cast<const CQueryPathMulti*>(query));
+		this->ApplyArtillerySafePos(static_cast<const CQueryPathMulti*>(query));
 	});
 }
 
-void CArtilleryTask::ApplySafePos(const CQueryPathMulti* query)
+void CAttackTask::ApplyArtillerySafePos(const CQueryPathMulti* query)
 {
 	const std::shared_ptr<CPathInfo>& pPath = query->GetPathInfo();
 	CCircuitUnit* unit = query->GetUnit();
@@ -319,11 +268,11 @@ void CArtilleryTask::ApplySafePos(const CQueryPathMulti* query)
 	if (proceed) {
 		unit->GetTravelAct()->SetPath(pPath);
 	} else {
-		Fallback(unit, proceed);
+		FallbackArtillery(unit, proceed);
 	}
 }
 
-void CArtilleryTask::Fallback(CCircuitUnit* unit, bool proceed)
+void CAttackTask::FallbackArtillery(CCircuitUnit* unit, bool proceed)
 {
 	if (proceed) {
 		return;
@@ -337,5 +286,3 @@ void CArtilleryTask::Fallback(CCircuitUnit* unit, bool proceed)
 		unit->CmdStop();
 	)
 }
-
-} // namespace circuit

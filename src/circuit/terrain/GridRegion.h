@@ -22,6 +22,8 @@ public:
 
 	CGridRegion() = delete;
 	explicit CGridRegion(Id id, geom::CPolygon* poly, float cellSize);
+	CGridRegion(const CGridRegion& other);
+	CGridRegion& operator=(const CGridRegion& other) = delete;
 	~CGridRegion();
 
 	Id GetId() const { return id; }

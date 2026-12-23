@@ -22,6 +22,15 @@ CGridRegion::CGridRegion(Id id, geom::CPolygon* poly, float cellSize)
 	Rasterize();
 }
 
+CGridRegion::CGridRegion(const CGridRegion& other)
+		: id(other.id)
+		, polygon(other.polygon)
+		, rows(other.rows)
+		, cellSize(other.cellSize)
+{
+	polygon->AddRef();
+}
+
 CGridRegion::~CGridRegion()
 {
 	polygon->Release();

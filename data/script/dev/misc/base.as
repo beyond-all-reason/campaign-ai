@@ -480,6 +480,7 @@ class Manager {
 		}
 		if (poly !is null) {
 			@selBaseRegion.poly = poly;
+			aiBuilderMgr.DelAllowedZone(selBaseRegion.id);
 			aiBuilderMgr.AddAllowedZone(selBaseRegion.id, selBaseRegion.poly, selBaseRegion.allowedMask);
 		} else
 			aiBuilderMgr.SetAllowedMask(selBaseRegion.id, selBaseRegion.allowedMask);
@@ -528,7 +529,7 @@ class Manager {
 		for (auto it = regions.begin(); it++;) {
 			BaseRegion@ region = it.current_value();
 			if (region.state != EBaseState::ACTIVE || region.isFull
-				|| (region.allowedMask & buildMask) != 0
+				|| (region.allowedMask & buildMask) == 0
 				|| !cond(region.poly.center))  // || !aiTerrainMgr.CanBuildAt(unit, buildDef, region.poly.center))
 			{
 				continue;
