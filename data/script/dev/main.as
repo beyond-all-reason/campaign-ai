@@ -10,6 +10,7 @@
 namespace Main {
 
 map<Id, CCircuitUnit@> units;
+map<Id, CCircuitUnit@> structures;
 
 void AiMain()
 {
@@ -81,12 +82,15 @@ void AiUnitFinished(CCircuitUnit@ unit)
 {
 	// Duplicates module's AiUnitAdded, but for any unit.
 	units.insert(unit.id, @unit);
+	if (!unit.circuitDef.IsMobile())
+		structures.insert(unit.id, @unit);
 }
 
 void AiUnitDestroyed(CCircuitUnit@ unit)
 {
 	// Duplicates module's AiUnitRemoved, but for any unit.
 	units.erase(unit.id);
+	structures.erase(unit.id);
 	Base::mgr.OnUnitDestroyed(unit);
 }
 
