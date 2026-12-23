@@ -131,19 +131,11 @@ void CDefendTask::Update()
 	}
 
 	/*
-	 * Regroup if required
+	 * Interrupt if required
 	 */
-	bool wasRegroup = (State::REGROUP == state);
-	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				unit->Gather(groupPos, frame);
-			}
-		}
+	const bool wasInterrupted = IsInterrupted();
+	UpdateInterrupt();
+	if (IsInterrupted()) {
 		return;
 	}
 
@@ -155,7 +147,7 @@ void CDefendTask::Update()
 			isExecute |= unit->IsForceUpdate(frame);
 		}
 		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
+			if (wasInterrupted && !pPath->posPath.empty()) {
 				ActivePath(lowestSpeed);
 			}
 			return;

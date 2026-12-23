@@ -36,6 +36,9 @@ CAttackTask::CAttackTask(ITaskModule* mgr, FightType type, float minPower, float
 		: ISquadTask(mgr, type, powerMod)
 		, minPower(minPower)
 {
+	isDisengageAllowed = (type == FightType::AA);
+	isFightGather = (type == FightType::AA) || (type == FightType::BOMB);
+
 	CCircuitAI* circuit = manager->GetCircuit();
 	if (type == FightType::ARTY) {
 		position = circuit->GetSetupManager()->GetBasePos();
@@ -147,7 +150,7 @@ void CAttackTask::Start(CCircuitUnit* unit)
 		ExecuteArtillery(unit);
 		return;
 	}
-	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
+	if (IsInterrupted() || (State::ENGAGE == state)) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
@@ -176,8 +179,8 @@ void CAttackTask::Update()
 	}
 }
 
-// Merges and regroups the squad. Returns true on the updates when it looks for a target.
-bool CAttackTask::UpdateSquad(int executePhase, bool isFightRegroup, float pathSpeed)
+// Merges and interrupts the squad. Returns true on the updates when it looks for a target.
+bool CAttackTask::UpdateSquad(int executePhase, float pathSpeed)
 {
 	/*
 	 * Merge tasks if possible
@@ -192,25 +195,11 @@ bool CAttackTask::UpdateSquad(int executePhase, bool isFightRegroup, float pathS
 	}
 
 	/*
-	 * Regroup if required
+	 * Interrupt if required
 	 */
-	bool wasRegroup = (State::REGROUP == state);
-	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				if (isFightRegroup) {
-					TRY_UNIT(circuit, unit,
-						unit->CmdFightTo(groupPos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
-					)
-				} else {
-					unit->Gather(groupPos, frame);
-				}
-			}
-		}
+	const bool wasInterrupted = IsInterrupted();
+	UpdateInterrupt();
+	if (IsInterrupted()) {
 		return false;
 	}
 
@@ -222,7 +211,7 @@ bool CAttackTask::UpdateSquad(int executePhase, bool isFightRegroup, float pathS
 			isExecute |= unit->IsForceUpdate(frame);
 		}
 		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
+			if (wasInterrupted && !pPath->posPath.empty()) {
 				ActivePath(pathSpeed);
 			}
 			return false;
@@ -233,7 +222,7 @@ bool CAttackTask::UpdateSquad(int executePhase, bool isFightRegroup, float pathS
 
 void CAttackTask::UpdateAttack()
 {
-	if (!UpdateSquad(2, false, lowestSpeed)) {
+	if (!UpdateSquad(2, lowestSpeed)) {
 		return;
 	}
 	if (updCount % 4 == 2) {
@@ -299,9 +288,6 @@ void CAttackTask::OnUnitIdle(CCircuitUnit* unit)
 {
 	ISquadTask::OnUnitIdle(unit);
 	switch (GetFightType()) {
-		case FightType::AA: {
-			OnAntiAirIdle(unit);
-		} break;
 		case FightType::ARTY: {
 			OnArtilleryIdle(unit);
 		} break;
@@ -313,7 +299,7 @@ void CAttackTask::OnUnitIdle(CCircuitUnit* unit)
 
 void CAttackTask::OnSquadIdle(CCircuitUnit* unit)
 {
-	if (leader == nullptr) {
+	if ((leader == nullptr) || IsInterrupted()) {
 		return;
 	}
 
@@ -334,9 +320,6 @@ void CAttackTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 	switch (GetFightType()) {
 		case FightType::BOMB: {
 			OnBomberDamaged(unit, attacker);
-		} break;
-		case FightType::AA: {
-			OnAntiAirDamaged(unit, attacker);
 		} break;
 		default: {
 			ISquadTask::OnUnitDamaged(unit, attacker);

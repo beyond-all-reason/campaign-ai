@@ -26,6 +26,8 @@ public:
 	virtual void AssignTo(CCircuitUnit* unit) override;
 	virtual void RemoveAssignee(CCircuitUnit* unit) override;
 
+	virtual void OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker) override;
+
 	virtual void Merge(ISquadTask* task);
 
 	bool IsScripted() const { return isScripted; }
@@ -40,9 +42,20 @@ private:
 	bool IsMergeSafe() const;
 	ISquadTask* CheckMergeTask();
 
+	bool IsMustRegroup();
+	void Gather(const springai::AIFloat3& pos);
+
+	bool IsMustDisengage(CEnemyInfo* attacker) const;
+	void Disengage();
+	void ApplyDisengageSafePos(const CQueryPathMulti* query);
+	void UpdateDisengage();
+	void FallbackDisengage();
+	void ApplyDisengagePath(const CQueryPathSingle* query);
+
 protected:
 	ISquadTask* GetMergeTask();
-	bool IsMustRegroup();
+	bool IsInterrupted() const { return (State::ROAM != state) && (State::ENGAGE != state); }
+	void UpdateInterrupt();
 	void ActivePath(float speed = NO_SPEED_LIMIT);
 	NSMicroPather::HitFunc GetHitTest() const;
 	void Attack(const int frame);
@@ -62,6 +75,9 @@ protected:
 
 	int groupFrame;
 	int attackFrame;
+
+	bool isDisengageAllowed = false;
+	bool isFightGather = false;
 
 #ifdef DEBUG_VIS
 public:
