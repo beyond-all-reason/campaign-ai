@@ -846,10 +846,12 @@ class Manager {
 			return false;
 
 		Id vipId = parseInt(params[0]);
-		if (selSquad.task is null)
+		if (selSquad.task is null) {
 			selSquad.deferredEscortId = vipId;
-		else
+			selSquad.deferredRoute.resize(0);
+		} else {
 			selSquad.SetEscort(vipId);
+		}
 		return true;
 	}
 
@@ -913,6 +915,7 @@ class Manager {
 		if (selSquad.task is null) {
 			selSquad.deferredRoute = posValues;
 			selSquad.deferredIsLoop = false;
+			selSquad.deferredEscortId = -1;
 		} else {
 			const array<AIFloat3>@ waypoints = ParseWaypoints(posValues);
 			selSquad.SetRoute(waypoints);
@@ -928,6 +931,7 @@ class Manager {
 		if (selSquad.task is null) {
 			selSquad.deferredRoute = posValues;
 			selSquad.deferredIsLoop = true;
+			selSquad.deferredEscortId = -1;
 		} else {
 			const array<AIFloat3>@ waypoints = ParseWaypoints(posValues);
 			selSquad.SetPatrol(waypoints);
