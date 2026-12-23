@@ -73,9 +73,7 @@ void CSupportTask::Update()
 		return;  // Do not interrupt current action
 	}
 
-	const std::set<IFighterTask*>& tasksA = static_cast<CMilitaryManager*>(manager)->GetTasks(IFighterTask::FightType::ATTACK);
-	const std::set<IFighterTask*>& tasksD = static_cast<CMilitaryManager*>(manager)->GetTasks(IFighterTask::FightType::DEFEND);
-	const std::set<IFighterTask*>& tasks = tasksA.empty() ? tasksD : tasksA;
+	const std::vector<ISquadTask*> tasks = GetTasksToSupport();
 	if (tasks.empty()) {
 		Start(unit);
 		return;
@@ -86,8 +84,7 @@ void CSupportTask::Update()
 	CTerrainManager* terrainMgr = circuit->GetTerrainManager();
 	urgentPositions.clear();
 //	urgentPositions.reserve(tasks.size());
-	for (IFighterTask* candy : tasks) {
-		ISquadTask* task = static_cast<ISquadTask*>(candy);
+	for (ISquadTask* task : tasks) {
 		CCircuitUnit* leader = task->GetLeader();
 		if (leader == nullptr) {
 			continue;
@@ -130,6 +127,22 @@ void CSupportTask::Update()
 	});
 }
 
+std::vector<ISquadTask*> CSupportTask::GetTasksToSupport() const
+{
+	std::vector<ISquadTask*> tasks;
+	for (FightType type : {FightType::ATTACK, FightType::DEFEND}) {  // TODO: consider supporting e.g. GUARD
+		for (IFighterTask* task : static_cast<CMilitaryManager*>(manager)->GetTasks(type)) {
+			if (isScripted || !task->IsScripted()) {
+				tasks.push_back(static_cast<ISquadTask*>(task));
+			}
+		}
+		if (!tasks.empty()) {
+			break;
+		}
+	}
+	return tasks;
+}
+
 void CSupportTask::ApplyPath(const CQueryPathMulti* query)
 {
 	const std::shared_ptr<CPathInfo>& pPath = query->GetPathInfo();
@@ -140,9 +153,7 @@ void CSupportTask::ApplyPath(const CQueryPathMulti* query)
 		return;
 	}
 
-	const std::set<IFighterTask*>& tasksA = static_cast<CMilitaryManager*>(manager)->GetTasks(IFighterTask::FightType::ATTACK);
-	const std::set<IFighterTask*>& tasksD = static_cast<CMilitaryManager*>(manager)->GetTasks(IFighterTask::FightType::DEFEND);
-	const std::set<IFighterTask*>& tasks = tasksA.empty() ? tasksD : tasksA;
+	const std::vector<ISquadTask*> tasks = GetTasksToSupport();
 	if (tasks.empty()) {
 		Start(unit);
 		return;
@@ -153,10 +164,10 @@ void CSupportTask::ApplyPath(const CQueryPathMulti* query)
 	const AIFloat3& startPos = unit->GetPos(frame);
 	const AIFloat3& endPos = pPath->posPath.back();
 	if (startPos.SqDistance2D(endPos) < SQUARE(1000.f)) {
-		IFighterTask* task = *tasks.begin();
+		ISquadTask* task = *tasks.begin();
 		float minSqDist = std::numeric_limits<float>::max();
-		for (IFighterTask* candy : tasks) {
-			float sqDist = endPos.SqDistance2D(static_cast<ISquadTask*>(candy)->GetLeaderPos(frame));
+		for (ISquadTask* candy : tasks) {
+			float sqDist = endPos.SqDistance2D(candy->GetLeaderPos(frame));
 			if (minSqDist > sqDist) {
 				minSqDist = sqDist;
 				task = candy;

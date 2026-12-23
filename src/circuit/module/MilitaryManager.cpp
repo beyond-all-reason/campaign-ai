@@ -1698,7 +1698,9 @@ void CMilitaryManager::SetFightTypesEnabled(const std::set<IFighterTask::FightTy
 			disabledFightTypes.erase(type);
 		}
 		for (const IFighterTask* task : GetTasks(IFighterTask::FightType::DEFEND)) {
-			if (types.contains(static_cast<const CDefendTask*>(task)->GetPromote())) {
+			const IFighterTask::FightType promote = static_cast<const CDefendTask*>(task)->GetPromote();
+			// UpdateDefenceTasks sets the power at which a group promotes to ATTACK, so it can stay together
+			if (types.contains(promote) && (promote != IFighterTask::FightType::ATTACK)) {
 				addUnits(task);
 			}
 		}
@@ -1725,15 +1727,15 @@ bool CMilitaryManager::CanEnqueueTask(IFighterTask::FightType type) const
 	if (type != IFighterTask::FightType::SCOUT) {
 		return true;  // only scouting has a limit right now
 	}
-	return GetScoutCount() < maxScouts;
+	return GetUnscriptedTaskCount(type) < maxScouts;
 }
 
-unsigned int CMilitaryManager::GetScoutCount() const
+unsigned int CMilitaryManager::GetUnscriptedTaskCount(IFighterTask::FightType type) const
 {
 	unsigned int count = 0;
-	for (const IFighterTask* task : GetTasks(IFighterTask::FightType::SCOUT)) {
+	for (const IFighterTask* task : GetTasks(type)) {
 		if (!task->IsScripted()) {
-			++count;  // ignores tasks from the mission script
+			++count;
 		}
 	}
 	return count;
@@ -1764,7 +1766,7 @@ CCircuitUnit* CMilitaryManager::FindScout() const
 
 void CMilitaryManager::UpdateScoutTasks()
 {
-	const unsigned int scoutCount = GetScoutCount();
+	const unsigned int scoutCount = GetUnscriptedTaskCount(IFighterTask::FightType::SCOUT);
 	if (scoutCount > maxScouts) {
 		ReleaseScouts(scoutCount - maxScouts);
 	}
@@ -1880,7 +1882,9 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 	IFighterTask* task = nullptr;
 	CCircuitDef* cdef = unit->GetCircuitDef();
 	if (cdef->IsRoleSupport()) {
-		if (/*cdef->IsAttacker() && */GetTasks(IFighterTask::FightType::ATTACK).empty() && GetTasks(IFighterTask::FightType::DEFEND).empty()) {
+		if (/*cdef->IsAttacker() && */(GetUnscriptedTaskCount(IFighterTask::FightType::ATTACK) == 0)
+			&& (GetUnscriptedTaskCount(IFighterTask::FightType::DEFEND) == 0))
+		{
 			task = Enqueue(TaskF::Defend(IFighterTask::FightType::SUPPORT, minAttackers, IFighterTask::FightType::ATTACK));
 		} else {
 			task = Enqueue(TaskF::Common(IFighterTask::FightType::SUPPORT));
@@ -1893,7 +1897,7 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 				case IFighterTask::FightType::RAID: {
 					const std::set<IFighterTask*>& guards = GetTasks(IFighterTask::FightType::GUARD);
 					for (IFighterTask* t : guards) {
-						if (t->CanAssignTo(unit)) {
+						if (!t->IsScripted() && t->CanAssignTo(unit)) {
 							task = t;
 							break;
 						}
@@ -1914,7 +1918,7 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 				case IFighterTask::FightType::DEFEND: {
 					const std::set<IFighterTask*>& guards = GetTasks(IFighterTask::FightType::GUARD);
 					for (IFighterTask* t : guards) {
-						if (t->CanAssignTo(unit)) {
+						if (!t->IsScripted() && t->CanAssignTo(unit)) {
 							task = t;
 							break;
 						}

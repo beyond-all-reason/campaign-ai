@@ -99,6 +99,7 @@ public:
 	const std::set<IFighterTask*>& GetTasks(IFighterTask::FightType type) const {
 		return fightTasks[static_cast<IFighterTask::FT>(type)];
 	}
+	unsigned int GetUnscriptedTaskCount(IFighterTask::FightType type) const;
 
 	IFighterTask* Enqueue(const TaskF::SFightTask& ti);
 	virtual CRetreatTask* EnqueueRetreat() override;
@@ -192,7 +193,6 @@ public:
 	void DelTriggerZone(CGridRegion::Id zoneId);
 private:
 	void SetFightTypesEnabled(const std::set<IFighterTask::FightType>& types, bool isEnabled);
-	unsigned int GetScoutCount() const;
 	CCircuitUnit* FindScout() const;
 	void UpdateScoutTasks();
 	void UpdateTriggersStep();
