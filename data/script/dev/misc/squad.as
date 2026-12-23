@@ -321,7 +321,7 @@ class Slot {
 	void Assign(Id paramUnitID) {
 		state = ESlotState::ASSIGNED;
 		unitId = paramUnitID;
-		AbortRecruitTask();
+		AbortUnstartedRecruitTask();
 	}
 
 	private IUnitTask@ ReleaseRecruitTask() {
