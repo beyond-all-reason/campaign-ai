@@ -91,6 +91,8 @@ public:
 	CDGunAction* GetDGunAct() const { return dgunAct; }
 	void PushTravelAct(ITravelAction* action);
 	ITravelAction* GetTravelAct() const { return travelAct; }
+	// planned: For replacing CMoveAction by CFightAction in ongoing task.
+	void ReplaceTravelAct(ITravelAction* action);
 
 	void SetIsFinished() { isFinished = true; }
 	bool IsFinished() const { return isFinished; }

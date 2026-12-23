@@ -22,8 +22,6 @@
 #include "CircuitAI.h"
 #include "util/Utils.h"
 
-#include "spring/SpringMap.h"
-
 #include "OOAICallback.h"
 #include "AISCommands.h"
 
@@ -212,6 +210,13 @@ void CDefendTask::Update()
 	});
 }
 
+void CDefendTask::OnTravelEnd(CCircuitUnit* unit)
+{
+	if (unit == leader) {
+		static_cast<CMilitaryManager*>(manager)->PointReached(this);
+	}
+}
+
 void CDefendTask::SetTargetPos(const AIFloat3& pos)
 {
 	targetPos = pos;
@@ -243,54 +248,6 @@ void CDefendTask::Merge(ISquadTask* task)
 	for (const auto& kv : rangers) {
 		rangeUnits[kv.first].insert(kv.second.begin(), kv.second.end());
 	}
-}
-
-bool CDefendTask::CanAttackTarget(CCircuitDef* cdef, CEnemyInfo* enemy, CMap* map, float weaponRange, int canTargetCat) const
-{
-	CCircuitDef* edef = enemy->GetCircuitDef();
-
-	if (edef != nullptr) {
-		if ((edef->GetCategory() & canTargetCat) == 0) {
-			return false;
-		}
-
-		const AIFloat3& ePos = enemy->GetPos();
-		const float elevation = map->GetElevationAt(ePos.x, ePos.z);
-		const bool isInWater = cdef->IsPredictInWater(elevation);
-
-		const bool hasAntiAir = isInWater ? cdef->HasSubToAir() : cdef->HasSurfToAir();
-		if (edef->IsAbleToFly() && !hasAntiAir) {
-			return false;
-		}
-
-		if (edef->IsInWater(elevation, ePos.y)) {
-			const bool hasAntiWater = isInWater ? cdef->HasSubToWater() : cdef->HasSurfToWater();
-			if (!hasAntiWater) {
-				return false;
-			}
-		} else {
-			const bool hasAntiLand = isInWater ? cdef->HasSubToLand() : cdef->HasSurfToLand();
-			if (!hasAntiLand) {
-				return false;
-			}
-		}
-
-		if (ePos.y - elevation > weaponRange) {
-			return false;
-		}
-	} else {
-		const AIFloat3& ePos = enemy->GetPos();
-		if (ePos.y < -SQUARE_SIZE * 5) {
-			const float elevation = map->GetElevationAt(ePos.x, ePos.z);
-			const bool isInWater = cdef->IsPredictInWater(elevation);
-			const bool hasAntiWater = isInWater ? cdef->HasSubToWater() : cdef->HasSurfToWater();
-			if (!hasAntiWater) {
-				return false;
-			}
-		}
-	}
-
-	return true;
 }
 
 bool CDefendTask::FindTarget()
@@ -386,7 +343,8 @@ bool CDefendTask::FindTargetScripted()
 
 	const AIFloat3& pos = leader->GetPos(circuit->GetLastFrame());
 	const float weaponRange = cdef->GetMaxRange() * 0.9f;
-	const float sqRange = SQUARE((attackRange < 0.f) ? weaponRange : attackRange);
+	const float range = (attackRange < 0.f) ? weaponRange : attackRange;
+	const float sqRange = SQUARE(range);
 	const int canTargetCat = cdef->GetTargetCategory();
 	const int noChaseCat = cdef->GetNoChaseCategory();
 

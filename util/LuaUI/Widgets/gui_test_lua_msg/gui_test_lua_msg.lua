@@ -289,7 +289,8 @@ function widget:SendNewSquad1()
     -- Between 2 corlabs: {4155, 1854}
     CreateSquad(squadID1, {4155, 1854}, 710, {
         [nameToDefID["corstorm"]] = 3,
-        [nameToDefID["corthud"]]  = 10,
+        [nameToDefID["corthud"]]  = 2,
+        [nameToDefID["corak"]]  = 2,
     })
 end
 function widget:SendNewSquad2()
@@ -415,9 +416,9 @@ function widget:SendSameSpeed(isSame)
 end
 
 function widget:SendRegroupRange(range)
-    local squadID = 10
+    local squadID = 0
     local msgBuilder = aiMsg.MsgBuilder.new()
-    for i = 1, 10 do
+    for i = 1, 20 do
         squadID = squadID + 1
         msgBuilder:cmdValue(aiMsg.Topic.SQUAD_ID, squadID):cmdDict(aiMsg.Topic.SQUAD_PARAMS, {
             [aiMsg.Squad.GROUP_RANGE] = range,
@@ -463,7 +464,7 @@ function widget:SendRetreat()
     end
 end
 
-function widget:SetPathParamThreat()
+function widget:SetPathParam()
     if dm_handle.selectedWave then
         local msg = aiMsg.MsgBuilder.new()
             :cmdValue(aiMsg.Topic.SQUAD_ID, dm_handle.selectedWave)
@@ -477,7 +478,7 @@ function widget:SetPathParamThreat()
         Spring.SendSkirmishAIMessage(teamID1, msg)
     end
 end
-function widget:ClearPathParamThreat()
+function widget:ClearPathParam()
     if dm_handle.selectedWave then
         local msg = aiMsg.MsgBuilder.new()
             :cmdValue(aiMsg.Topic.SQUAD_ID, dm_handle.selectedWave)
@@ -490,6 +491,22 @@ function widget:ClearPathParamThreat()
             :toString()
         Spring.SendSkirmishAIMessage(teamID1, msg)
     end
+end
+function widget:SetRoute()
+    local msg = aiMsg.MsgBuilder.new()
+        :cmdValue(aiMsg.Topic.SQUAD_ID, squadID1)
+--         :cmdArray(aiMsg.Topic.SQUAD_ROUTE, {3577, 3004, 689, 2462, 5321, 5886, 5268, 1777, 2808, 869, 1606, 4979})
+        :cmdArray(aiMsg.Topic.SQUAD_ROUTE, {5092, 497, 1069, 2199, 5036, 4831})
+        :toString()
+    Spring.SendSkirmishAIMessage(teamID1, msg)
+end
+function widget:SetPatrol()
+    local msg = aiMsg.MsgBuilder.new()
+        :cmdValue(aiMsg.Topic.SQUAD_ID, squadID1)
+--         :cmdArray(aiMsg.Topic.SQUAD_PATROL, {3577, 3004, 689, 2462, 5321, 5886, 5268, 1777, 2808, 869, 1606, 4979})
+        :cmdArray(aiMsg.Topic.SQUAD_PATROL, {5092, 497, 1069, 2199, 5036, 4831})
+        :toString()
+    Spring.SendSkirmishAIMessage(teamID1, msg)
 end
 
 function widget:SendDozenSquads()

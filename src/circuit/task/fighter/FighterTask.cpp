@@ -19,6 +19,8 @@
 #include "CircuitAI.h"
 #include "util/Utils.h"
 
+#include "spring/SpringMap.h"
+
 namespace circuit {
 
 using namespace springai;
@@ -219,6 +221,54 @@ void IFighterTask::Attack(CCircuitUnit* unit, const int frame)
 	AIFloat3 newPos(tPos.x + range * dir.x, tPos.y, tPos.z + range * dir.z);
 	CTerrainManager::CorrectPosition(newPos);
 	unit->Attack(newPos, GetTarget(), targetTile, GetTarget()->GetUnit()->IsCloaked(), isStatic, frame + FRAMES_PER_SEC * 60);
+}
+
+bool IFighterTask::CanAttackTarget(CCircuitDef* cdef, CEnemyInfo* enemy, CMap* map, float weaponRange, int canTargetCat) const
+{
+	CCircuitDef* edef = enemy->GetCircuitDef();
+
+	if (edef != nullptr) {
+		if ((edef->GetCategory() & canTargetCat) == 0) {
+			return false;
+		}
+
+		const AIFloat3& ePos = enemy->GetPos();
+		const float elevation = map->GetElevationAt(ePos.x, ePos.z);
+		const bool isInWater = cdef->IsPredictInWater(elevation);
+
+		const bool hasAntiAir = isInWater ? cdef->HasSubToAir() : cdef->HasSurfToAir();
+		if (edef->IsAbleToFly() && !hasAntiAir) {
+			return false;
+		}
+
+		if (edef->IsInWater(elevation, ePos.y)) {
+			const bool hasAntiWater = isInWater ? cdef->HasSubToWater() : cdef->HasSurfToWater();
+			if (!hasAntiWater) {
+				return false;
+			}
+		} else {
+			const bool hasAntiLand = isInWater ? cdef->HasSubToLand() : cdef->HasSurfToLand();
+			if (!hasAntiLand) {
+				return false;
+			}
+		}
+
+		if (ePos.y - elevation > weaponRange) {
+			return false;
+		}
+	} else {
+		const AIFloat3& ePos = enemy->GetPos();
+		if (ePos.y < -SQUARE_SIZE * 5) {
+			const float elevation = map->GetElevationAt(ePos.x, ePos.z);
+			const bool isInWater = cdef->IsPredictInWater(elevation);
+			const bool hasAntiWater = isInWater ? cdef->HasSubToWater() : cdef->HasSurfToWater();
+			if (!hasAntiWater) {
+				return false;
+			}
+		}
+	}
+
+	return true;
 }
 
 #ifdef DEBUG_VIS

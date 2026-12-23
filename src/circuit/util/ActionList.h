@@ -31,6 +31,7 @@ public:
 	void InsertBefore(std::deque<IAction*>::iterator it, IAction* action);
 	void InsertAfter(IAction* action);
 	void InsertAfter(std::deque<IAction*>::iterator it, IAction* action);
+	bool Replace(IAction* remAction, IAction* addAction);
 
 	IAction* Blocker() const { return blocker; }
 

@@ -17,12 +17,14 @@ namespace circuit {
 #define RANGE_MOD	0.8f
 
 class CEnemyInfo;
+class CCircuitDef;
+class CMap;
 
 class IFighterTask: public IUnitTask {
 public:
 	friend class CInitScript;
 
-	enum class FightType: char {RALLY = 0, GUARD, DEFEND, SCOUT, RAID, ATTACK, BOMB, MELEE, ARTY, AA, AH, SUPPORT, SUPER, _SIZE_};
+	enum class FightType: char {RALLY = 0, GUARD, PATROL, DEFEND, SCOUT, RAID, ATTACK, BOMB, MELEE, ARTY, AA, AH, SUPPORT, SUPER, _SIZE_};
 	using FT = std::underlying_type<FightType>::type;
 
 protected:
@@ -62,6 +64,7 @@ public:
 protected:
 	void SetTarget(CEnemyInfo* enemy);
 	void Attack(CCircuitUnit* unit, const int frame);
+	bool CanAttackTarget(CCircuitDef* cdef, CEnemyInfo* enemy, CMap* map, float weaponRange, int canTargetCat) const;
 
 	FightType fightType;
 	springai::AIFloat3 position;  // attack/scout position

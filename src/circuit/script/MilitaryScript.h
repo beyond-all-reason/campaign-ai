@@ -28,6 +28,7 @@ public:
 	void MakeDefence(int cluster, const springai::AIFloat3& pos);
 	void TaskResigned(CCircuitUnit* unit);
 	void TaskZoneChanged(CCircuitUnit* unit, int srcZoneId, int dstZoneId);
+	void PointReached(IUnitTask* task);
 
 private:
 	static CMilitaryManager::SRoleInfo::SVsInfo* GetVsInfo(CMilitaryManager::SRoleInfo* info, CCircuitDef::RoleT vsType);
@@ -36,6 +37,7 @@ private:
 		asIScriptFunction* makeDefence = nullptr;
 		asIScriptFunction* taskResigned = nullptr;
 		asIScriptFunction* taskZoneChanged = nullptr;
+		asIScriptFunction* pointReached = nullptr;
 	} militaryInfo;
 };
 

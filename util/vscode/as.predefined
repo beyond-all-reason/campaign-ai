@@ -652,6 +652,8 @@ class IUnitTask{
 	const ISquadTask@ opCast() const;
 	CDefendTask@ opCast();
 	const CDefendTask@ opCast() const;
+	CPatrolTask@ opCast();
+	const CPatrolTask@ opCast() const;
 	CSuperTask@ opCast();
 	const CSuperTask@ opCast() const;
 	const int id;
@@ -717,6 +719,8 @@ class IFighterTask{
 	const ISquadTask@ opCast() const;
 	CDefendTask@ opCast();
 	const CDefendTask@ opCast() const;
+	CPatrolTask@ opCast();
+	const CPatrolTask@ opCast() const;
 	CSuperTask@ opCast();
 	const CSuperTask@ opCast() const;
 	const int id;
@@ -752,6 +756,8 @@ class ISquadTask{
 	const IFighterTask@ opImplCast() const;
 	CDefendTask@ opCast();
 	const CDefendTask@ opCast() const;
+	CPatrolTask@ opCast();
+	const CPatrolTask@ opCast() const;
 	const int id;
 	int tag;
 	bool isScripted;
@@ -785,6 +791,41 @@ class CDefendTask{
 	const IFighterTask@ opImplCast() const;
 	ISquadTask@ opImplCast();
 	const ISquadTask@ opImplCast() const;
+	const int id;
+	int tag;
+	bool isScripted;
+	bool isMergeAllowed;
+	bool isRegroupAllowed;
+	bool isSameSpeed;
+	int vipTargetId;
+	float attackRange;
+	float retreat;
+	float groupRange;
+	float baseDefRange;
+	float goalRange;
+	float ignoreThreat;
+	float avoidThreat;
+	bool isEndPosOnly;
+}
+class CPatrolTask{
+	int GetRefCount() const;
+	int GetType() const;
+	CCircuitUnit@[]@ GetUnits() const;
+	int GetUnitCount() const;
+	void Abort();
+	void Done();
+	bool ReplaceBy(IUnitTask@);
+	IUnitTask@ opImplCast();
+	const IUnitTask@ opImplCast() const;
+	int GetFightType() const;
+	void SetTargetPos(const AIFloat3&in);
+	const AIFloat3& GetTargetPos() const;
+	IFighterTask@ opImplCast();
+	const IFighterTask@ opImplCast() const;
+	ISquadTask@ opImplCast();
+	const ISquadTask@ opImplCast() const;
+	void SetRoute(const AIFloat3[]@);
+	void SetPatrol(const AIFloat3[]@);
 	const int id;
 	int tag;
 	bool isScripted;

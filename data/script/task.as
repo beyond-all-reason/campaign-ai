@@ -42,6 +42,7 @@ enum BuildType {
 enum FightType {
 	RALLY = 0,
 	GUARD,
+	PATROL,
 	DEFEND,
 	SCOUT,
 	RAID,

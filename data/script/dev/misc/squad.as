@@ -121,7 +121,23 @@ class Squad {
 	}
 
 	void SetEscort(Id vipId) {
- 		ChangeTask(TaskF::Guard(vipId));
+		ChangeTask(TaskF::Guard(vipId));
+	}
+
+	void SetRoute(const array<AIFloat3>& in waypoints) {
+		if (task.GetType() != Task::Type::FIGHTER)
+			return;
+		if (cast<IFighterTask>(task).GetFightType() != Task::FightType::PATROL)
+			ChangeTask(TaskF::Common(Task::FightType::PATROL));
+		cast<CPatrolTask>(task).SetRoute(waypoints);
+	}
+
+	void SetPatrol(const array<AIFloat3>& in waypoints) {
+		if (task.GetType() != Task::Type::FIGHTER)
+			return;
+		if (cast<IFighterTask>(task).GetFightType() != Task::FightType::PATROL)
+			ChangeTask(TaskF::Common(Task::FightType::PATROL));
+		cast<CPatrolTask>(task).SetPatrol(waypoints);
 	}
 
 	// The whole squad pulls back to the base: no targets on the way, no unit leaves it on low health.
@@ -184,6 +200,8 @@ class Squad {
 	array<string> deferredParams;  // "<ESquadParam>=<values>" pairs
 	bool isPathingDeferred = false;
 	Id deferredEscortId = -1;
+	array<string> deferredRoute;  // patrol waypoints
+	bool deferredIsLoop = true;
 
 	int repeatFrame = -1;  // -1 unless the squad waits to regather
 }
@@ -456,6 +474,10 @@ class Manager {
 		if (squad.deferredEscortId != -1) {
 			squad.SetEscort(squad.deferredEscortId);
 			squad.deferredEscortId = -1;
+		} else if (!squad.deferredRoute.isEmpty()) {
+			const array<AIFloat3>@ waypoints = ParseWaypoints(squad.deferredRoute);
+			squad.deferredIsLoop ? squad.SetPatrol(waypoints) : squad.SetRoute(waypoints);
+			squad.deferredRoute.resize(0);
 		}
 		if (squad.deferredParams.length() > 0) {
 			ParseSquadParam(squad.deferredParams, squad);
@@ -868,10 +890,12 @@ class Manager {
 			return false;
 
 		Id vipId = parseInt(params[0]);
-		if (selSquad.task is null)
+		if (selSquad.task is null) {
 			selSquad.deferredEscortId = vipId;
-		else
+			selSquad.deferredRoute.resize(0);
+		} else {
 			selSquad.SetEscort(vipId);
+		}
 		return true;
 	}
 
@@ -914,6 +938,51 @@ class Manager {
 		return false;
 	}
 
+	private array<AIFloat3>@ ParseWaypoints(const array<string>& in posValues) {
+		// posValues contains "<x1>;<z1>;<x2>;<z2>;<x3>;<z3>" array
+		array<AIFloat3>@ waypoints = array<AIFloat3>();
+		uint len = posValues.length() / 2;
+		waypoints.reserve(len);
+		for (uint i = 0; i < len; ++i) {
+			const float x = parseFloat(posValues[i * 2 + 0]);
+			const float z = parseFloat(posValues[i * 2 + 1]);
+			waypoints.insertLast(AIFloat3(x, 0.f, z));
+		}
+		return waypoints;
+	}
+
+	// Invoked by LuaMsg::Manager::SquadRoute
+	bool SetSquadRoute(const array<string>& in posValues) {
+		if (selSquad is null)
+			return false;
+
+		if (selSquad.task is null) {
+			selSquad.deferredRoute = posValues;
+			selSquad.deferredIsLoop = false;
+			selSquad.deferredEscortId = -1;
+		} else {
+			const array<AIFloat3>@ waypoints = ParseWaypoints(posValues);
+			selSquad.SetRoute(waypoints);
+		}
+		return true;
+	}
+
+	// Invoked by LuaMsg::Manager::SquadPatrol
+	bool SetSquadPatrol(const array<string>& in posValues) {
+		if (selSquad is null)
+			return false;
+
+		if (selSquad.task is null) {
+			selSquad.deferredRoute = posValues;
+			selSquad.deferredIsLoop = true;
+			selSquad.deferredEscortId = -1;
+		} else {
+			const array<AIFloat3>@ waypoints = ParseWaypoints(posValues);
+			selSquad.SetPatrol(waypoints);
+		}
+		return true;
+	}
+
 	// Invoked by Military::AiTaskZoneChanged
 	void SquadZoneChanged(CCircuitUnit@ unit, int srcZoneId, int dstZoneId) {
 		bool success;
@@ -925,6 +994,16 @@ class Manager {
 			LuaMsg::mgr.SigRegionExit(srcZoneId, squad.id);
 		if (dstZoneId != 0)
 			LuaMsg::mgr.SigRegionEnter(dstZoneId, squad.id);
+	}
+
+	// Invoked by Military::AiPointReached
+	void SquadRoutePointReached(IUnitTask@ task) {
+		bool success;
+		Squad@ squad = taskToSquad.find(task.id, success);
+		if (!success)
+			return;
+
+		LuaMsg::mgr.SigRoutePointReached(squad.id);
 	}
 
 	void ClearBuildTaskToReq(Id taskId) {

@@ -37,9 +37,9 @@ local triggers = {
 	[tostring(aiMsg.Signal.SQUAD_FINISHED)] = function(teamID, dataStr)
 		-- "ai_squad_finished:<squadID>"
 		local squadID = tonumber(dataStr)
-		Spring.Echo("Squad Finished: " .. squadID)
+		Spring.Echo("Squad Finished: " .. tostring(squadID))
 
-		if squadID > 100 then
+		if not squadID or squadID > 100 then
 			return
 		end
 
@@ -60,7 +60,13 @@ local triggers = {
 	[tostring(aiMsg.Signal.SQUAD_RETREATED)] = function(teamID, dataStr)
 		-- "ai_squad_retreated:<squadID>"
 		local squadID = tonumber(dataStr)
-		Spring.Echo("Squad Retreated: " .. squadID)
+		Spring.Echo("Squad Retreated: " .. tostring(squadID))
+	end,
+
+	[tostring(aiMsg.Signal.SQUAD_POINT_REACHED)] = function(teamID, dataStr)
+		-- "ai_squad_point_reached:<squadID>"
+		local squadID = tonumber(dataStr)
+		Spring.Echo("Squad Point Reached: " .. tostring(squadID))
 	end,
 }
 

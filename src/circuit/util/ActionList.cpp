@@ -89,6 +89,16 @@ void CActionList::InsertAfter(decltype(actions)::iterator it, IAction* action)
 	action->OnStart();
 }
 
+bool CActionList::Replace(IAction* remAction, IAction* addAction)
+{
+	auto it = std::find(actions.begin(), actions.end(), remAction);
+	if (it == actions.end()) {
+		return false;
+	}
+	*it = addAction;
+	return true;
+}
+
 void CActionList::Clear()
 {
 	utils::free_clear(actions);
