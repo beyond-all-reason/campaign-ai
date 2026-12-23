@@ -1009,6 +1009,9 @@ class CMilitaryManager{
 	void SetWatchdogEnabled(bool);
 	void SetDefenceTasksEnabled(bool);
 	void SetTriggersStepEnabled(bool);
+	void SetScoutEnabled(bool);
+	void SetRaidEnabled(bool);
+	void SetAttackEnabled(bool);
 	IUnitTask@ GetTaskById(int) const;
 	void AssignTask(CCircuitUnit@, IUnitTask@);
 	void AddTriggerZone(int, CPolygon@);

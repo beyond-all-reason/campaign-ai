@@ -45,9 +45,12 @@ enum EConstructParam {
 }
 
 enum EMilitaryParam {
-	SCOUTS_COUNT = 1,
-	ATTACK_POWER = 2,
-	RAID_POWER   = 3,
+	CAN_SCOUT    = 1,
+	CAN_RAID     = 2,
+	CAN_ATTACK   = 3,
+	SCOUTS_COUNT = 4,
+	ATTACK_POWER = 5,
+	RAID_POWER   = 6,
 }
 
 class Manager {
@@ -186,9 +189,12 @@ class Manager {
 
 			// no expand
 			aiEconomyMgr.SetMexCap(0.f, cfgIsAllyMexCap);
-			aiMilitaryMgr.quota.scout = 0;
-			aiMilitaryMgr.quota.attack = BIG_FLOAT;
-			aiMilitaryMgr.quota.raid.min = BIG_FLOAT;
+			aiMilitaryMgr.quota.scout = cfgScoutsCount;
+			aiMilitaryMgr.quota.attack = cfgAttackPower;
+			aiMilitaryMgr.quota.raid.min = cfgRaidPower;
+			aiMilitaryMgr.SetScoutEnabled(false);
+			aiMilitaryMgr.SetRaidEnabled(false);
+			aiMilitaryMgr.SetAttackEnabled(false);
 		} break;
 		case EAIStateParam::NORMAL: {
 			BatchSetUpdateLoopEnabled(true);
@@ -207,6 +213,9 @@ class Manager {
 			aiMilitaryMgr.quota.scout = cfgScoutsCount;
 			aiMilitaryMgr.quota.attack = cfgAttackPower;
 			aiMilitaryMgr.quota.raid.min = cfgRaidPower;
+			aiMilitaryMgr.SetScoutEnabled(true);
+			aiMilitaryMgr.SetRaidEnabled(true);
+			aiMilitaryMgr.SetAttackEnabled(true);
 		} break;
 		case EAIStateParam::AGGRESSIVE: {
 			BatchSetUpdateLoopEnabled(true);
@@ -224,6 +233,9 @@ class Manager {
 			aiMilitaryMgr.quota.scout = cfgScoutsCount;
 			aiMilitaryMgr.quota.attack = cfgAttackPower;
 			aiMilitaryMgr.quota.raid.min = cfgRaidPower;
+			aiMilitaryMgr.SetScoutEnabled(true);
+			aiMilitaryMgr.SetRaidEnabled(true);
+			aiMilitaryMgr.SetAttackEnabled(true);
 		} break;
 		default: break;
 		}
@@ -352,6 +364,15 @@ class Manager {
 			// params contains "<EMilitaryParam>=<value>" pairs
 			const array<string>@ kv = params[i].split(LuaMsg::SEP_KEY_VALUE);
 			switch (parseInt(kv[0])) {
+			case EMilitaryParam::CAN_SCOUT: {
+				aiMilitaryMgr.SetScoutEnabled(ToBool(kv[1]));
+			} break;
+			case EMilitaryParam::CAN_RAID: {
+				aiMilitaryMgr.SetRaidEnabled(ToBool(kv[1]));
+			} break;
+			case EMilitaryParam::CAN_ATTACK: {
+				aiMilitaryMgr.SetAttackEnabled(ToBool(kv[1]));
+			} break;
 			case EMilitaryParam::SCOUTS_COUNT: {
 				aiMilitaryMgr.quota.scout = parseInt(kv[1]);
 			} break;

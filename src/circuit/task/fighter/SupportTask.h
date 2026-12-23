@@ -10,7 +10,11 @@
 
 #include "task/fighter/FighterTask.h"
 
+#include <vector>
+
 namespace circuit {
+
+class ISquadTask;
 
 class CSupportTask final: public IFighterTask {
 public:
@@ -23,6 +27,7 @@ public:
 	virtual void Update() override;
 
 private:
+	std::vector<ISquadTask*> GetTasksToSupport() const;
 	void ApplyPath(const CQueryPathMulti* query);
 };
 

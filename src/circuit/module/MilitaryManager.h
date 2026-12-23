@@ -99,6 +99,7 @@ public:
 	const std::set<IFighterTask*>& GetTasks(IFighterTask::FightType type) const {
 		return fightTasks[static_cast<IFighterTask::FT>(type)];
 	}
+	unsigned int GetUnscriptedTaskCount(IFighterTask::FightType type) const;
 
 	IFighterTask* Enqueue(const TaskF::SFightTask& ti);
 	virtual CRetreatTask* EnqueueRetreat() override;
@@ -183,10 +184,19 @@ public:
 	void SetWatchdogEnabled(bool isEnabled);
 	void SetDefenceTasksEnabled(bool isEnabled);
 	void SetTriggersStepEnabled(bool isEnabled);
+	void SetScoutEnabled(bool isEnabled);
+	void SetRaidEnabled(bool isEnabled);
+	void SetAttackEnabled(bool isEnabled);
+	bool CanEnqueueTask(IFighterTask::FightType type) const;
+	bool IsFightTypeEnabled(IFighterTask::FightType type) const { return !disabledFightTypes.contains(type); }
 	void AddTriggerZone(CGridRegion::Id zoneId, geom::CPolygon* poly);
 	void DelTriggerZone(CGridRegion::Id zoneId);
 private:
+	void SetFightTypesEnabled(const std::set<IFighterTask::FightType>& types, bool isEnabled);
+	CCircuitUnit* FindScout() const;
+	void UpdateScoutTasks();
 	void UpdateTriggersStep();
+	void ReleaseScouts(unsigned int count);
 
 	virtual IUnitTask* DefaultMakeTask(CCircuitUnit* unit) override;
 
@@ -211,6 +221,7 @@ private:
 	EHandlers destroyedHandler;
 
 	std::vector<std::set<IFighterTask*>> fightTasks;
+	std::set<IFighterTask::FightType> disabledFightTypes;  // Script API; does not apply to scripted tasks
 
 	CDefenceData* defence;
 	unsigned int defenceIdx;

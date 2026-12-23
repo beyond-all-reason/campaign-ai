@@ -107,6 +107,7 @@ CCircuitDef::CCircuitDef(CCircuitAI* circuit, UnitDef* def, std::unordered_set<I
 						 Resource* resM, Resource* resE, const SArmorInfo& armor)
 		: def(def)
 		, mainRole(ROLE_TYPE(ASSAULT))
+		, mainRoleBind(ROLE_TYPE(ASSAULT))
 		, enemyRole(RoleMask::NONE)
 		, respRole(RoleMask::NONE)
 		, role(RoleMask::NONE)
@@ -740,6 +741,15 @@ void CCircuitDef::AddRole(RoleT type, RoleT bindType)
 {
 	respRole |= GetMask(type);
 	role |= GetMask(bindType);
+}
+
+CCircuitDef::RoleLevel CCircuitDef::GetRoleLevel(RoleT type) const
+{
+	if ((mainRole == type) || (mainRoleBind == type)) {
+		return RoleLevel::PRIMARY;
+	}
+	const RoleM mask = GetMask(type);
+	return (IsRoleAny(mask) || IsRespRoleAny(mask)) ? RoleLevel::SECONDARY : RoleLevel::NONE;
 }
 
 void CCircuitDef::RemDGun()

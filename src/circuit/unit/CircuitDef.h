@@ -60,6 +60,7 @@ public:
 		STATIC  = 0x00010000, HEAVY = 0x00020000, SUPER  = 0x00040000, COMM    = 0x00080000};
 	using RoleT = std::underlying_type<RoleType>::type;
 	using RoleM = std::underlying_type<RoleMask>::type;
+	enum class RoleLevel: char {NONE = 0, SECONDARY, PRIMARY};
 
 	/*
 	 * MELEE:      always move close to target, disregard attack range
@@ -128,8 +129,10 @@ public:
 	Id GetId() const { return id; }
 	springai::UnitDef* GetDef() const { return def; }
 
-	void SetMainRole(RoleT type) { mainRole = type; }
+	void SetMainRole(RoleT type) { SetMainRole(type, type); }
+	void SetMainRole(RoleT type, RoleT bindType) { mainRole = type; mainRoleBind = bindType; }
 	RoleT GetMainRole() const { return mainRole; }
+	RoleLevel GetRoleLevel(RoleT type) const;
 	void AddEnemyRole(RoleT type) { enemyRole |= GetMask(type); }
 	void AddEnemyRoles(RoleM mask) { enemyRole |= mask; }
 	bool IsEnemyRoleAny(RoleM value) const { return (enemyRole & value) != 0; }
@@ -384,6 +387,7 @@ private:
 	Id id;
 	springai::UnitDef* def;  // owner
 	RoleT mainRole;  // RoleType
+	RoleT mainRoleBind;  // implemented role that a custom mainRole acts under
 	RoleM enemyRole;  // RoleMask
 	RoleM respRole;  // unique for response, custom roles, no bindings
 	RoleM role;  // implemented roles, no custom roles, only binded
