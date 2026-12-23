@@ -40,6 +40,7 @@ CDefendTask::CDefendTask(ITaskModule* mgr, const AIFloat3& position,
 {
 	this->position = position;
 	isRegroupAllowed = false;
+	isShieldRetreat = true;
 }
 
 CDefendTask::~CDefendTask()
@@ -103,12 +104,10 @@ void CDefendTask::Update()
 		return;
 	}
 
-	++updCount;
-
 	/*
 	 * Promote task if possible
 	 */
-	if (!isScripted && (updCount % 32 == 1)) {
+	if (!isScripted && (updCount % 32 == 0)) {
 		CMilitaryManager* militaryMgr = static_cast<CMilitaryManager*>(manager);
 		if ((attackPower >= maxPower) || !militaryMgr->GetTasks(check).empty())
 		{
@@ -119,79 +118,53 @@ void CDefendTask::Update()
 		}
 	}
 
-	/*
-	 * Merge tasks if possible
-	 */
-	ISquadTask* task = GetMergeTask();
-	if (task != nullptr) {
-		task->Merge(this);
-		units.clear();
-		manager->AbortTask(this);
-		return;
-	}
+	ISquadTask::Update();
+}
 
-	/*
-	 * Regroup if required
-	 */
-	bool wasRegroup = IsInterruptedBy(ISquadInterruption::Kind::REGROUP);
-	bool mustRegroup = IsMustRegroup();
-	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				unit->Gather(GetInterruption()->GetGoalPos(), frame);
-			}
-		}
-		return;
-	}
+bool CDefendTask::IsUpdateDue(int frame) const
+{
+	return updCount % 16 == 2;
+}
 
-	CCircuitAI* circuit = manager->GetCircuit();
-	const int frame = circuit->GetLastFrame();
-	bool isExecute = (updCount % 16 == 2);
-	if (!isExecute) {
-		for (CCircuitUnit* unit : units) {
-			isExecute |= unit->IsForceUpdate(frame);
-		}
-		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
-				ActivePath(lowestSpeed);
-			}
-			return;
-		}
-	} else {
-		ISquadTask::Update();
-		if (leader == nullptr) {  // task aborted
-			return;
-		}
+void CDefendTask::ResumePath()
+{
+	if (!pPath->posPath.empty()) {
+		ActivePath(lowestSpeed);
 	}
+}
 
+void CDefendTask::UpdateTask()
+{
 	/*
 	 * Update target
 	 */
-	CEnemyInfo* vipTarget = GetVipTarget();
-	if ((vipTarget != nullptr) && IsInEngageRange(vipTarget->GetPos())) {
-		EndInterruption();
+	const bool isTargetsFound = isScripted
+			? (AcceptTarget(GetVipTarget()) || FindTargetScripted())
+			: FindTarget();
+	if (isTargetsFound) {
+		PursueFoundTarget();
+		return;
 	}
-	const bool isTargetsFound = AcceptTarget(UpdateInterruption(frame))
-		|| AcceptTarget(vipTarget)
-		|| (isScripted ? FindTargetScripted() : FindTarget());
 
+	state = State::ROAM;
+	if (IsQueryReady(leader)) {
+		isScripted ? FallbackBasePos() : FallbackFrontPos();
+	}
+}
+
+void CDefendTask::PursueFoundTarget()
+{
+	CCircuitAI* circuit = manager->GetCircuit();
+	const int frame = circuit->GetLastFrame();
 	const AIFloat3& startPos = leader->GetPos(frame);
 	state = State::ROAM;
-	if (((GetTarget() != nullptr) || isTargetsFound) && IsInEngageRange(foundPos)) {
+	if (IsInEngageRange(foundPos)) {
 		state = State::ENGAGE;
 		Attack(frame);
 		return;
 	}
 
 	if (!IsQueryReady(leader)) {
-		return;
-	}
-
-	if (!isTargetsFound) {  // enemyPositions.empty()
-		isScripted ? FallbackBasePos() : FallbackFrontPos();
 		return;
 	}
 
@@ -211,17 +184,6 @@ void CDefendTask::Update()
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
 		this->ApplyTargetPath(static_cast<const CQueryPathMulti*>(query));
 	});
-}
-
-void CDefendTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
-{
-	CEnemyInfo* vipTarget = GetVipTarget();
-	if (vipTarget == nullptr) {
-		TriggerRetaliation(attacker, position, false);
-	} else if (!IsInEngageRange(vipTarget->GetPos())) {
-		TriggerRetaliation(attacker, GetLeaderPos(manager->GetCircuit()->GetLastFrame()), false);
-	}
-	ISquadTask::OnUnitDamaged(unit, attacker);
 }
 
 void CDefendTask::OnTravelEnd(CCircuitUnit* unit)
@@ -420,11 +382,7 @@ bool CDefendTask::FindTargetScripted()
 
 CEnemyInfo* CDefendTask::GetVipTarget() const
 {
-	if (!isScripted || (vipTargetId < 0) || (leader == nullptr)) {
-		return nullptr;
-	}
-	CEnemyInfo* enemy = manager->GetCircuit()->GetEnemyInfo(vipTargetId);
-	return CanAcceptTarget(enemy) ? enemy : nullptr;
+	return (isScripted && (vipTargetId >= 0)) ? manager->GetCircuit()->GetEnemyInfo(vipTargetId) : nullptr;
 }
 
 bool CDefendTask::CanAcceptTarget(CEnemyInfo* enemy) const
@@ -449,13 +407,6 @@ bool CDefendTask::CanAcceptTarget(CEnemyInfo* enemy) const
 	return CanAttackTarget(cdef, enemy, map, weaponRange, canTargetCat);
 }
 
-bool CDefendTask::IsInEngageRange(const AIFloat3& pos) const
-{
-	CCircuitAI* circuit = manager->GetCircuit();
-	const float slack = (circuit->GetInflMap()->GetAllyDefendInflAt(pos) > INFL_EPS) ? 500.f : 300.f;
-	return geom::is_in_range(pos, leader->GetPos(circuit->GetLastFrame()), highestRange + slack);
-}
-
 bool CDefendTask::AcceptTarget(CEnemyInfo* enemy)
 {
 	if (!CanAcceptTarget(enemy)) {
@@ -474,6 +425,13 @@ bool CDefendTask::AcceptTarget(CEnemyInfo* enemy)
 	// Return: target, startPos=leader->pos, enemyPositions
 }
 
+bool CDefendTask::IsInEngageRange(const AIFloat3& pos) const
+{
+	CCircuitAI* circuit = manager->GetCircuit();
+	const float slack = (circuit->GetInflMap()->GetAllyDefendInflAt(pos) > INFL_EPS) ? 500.f : 300.f;
+	return geom::is_in_range(pos, leader->GetPos(circuit->GetLastFrame()), highestRange + slack);
+}
+
 void CDefendTask::ApplyTargetPath(const CQueryPathMulti* query)
 {
 	pPath = query->GetPathInfo();
@@ -483,6 +441,26 @@ void CDefendTask::ApplyTargetPath(const CQueryPathMulti* query)
 	} else {
 		Fallback();
 	}
+}
+
+AIFloat3 CDefendTask::GetRetaliationOrigin() const
+{
+	CEnemyInfo* vipTarget = GetVipTarget();
+	if (!CanAcceptTarget(vipTarget)) {
+		return position;
+	}
+	return IsInEngageRange(vipTarget->GetPos())
+			? ISquadTask::GetRetaliationOrigin()
+			: leader->GetPos(manager->GetCircuit()->GetLastFrame());
+}
+
+bool CDefendTask::PursueTarget(CEnemyInfo* enemy, const AIFloat3& pos)
+{
+	if (!AcceptTarget(enemy)) {
+		return false;
+	}
+	PursueFoundTarget();
+	return true;
 }
 
 void CDefendTask::FallbackFrontPos()

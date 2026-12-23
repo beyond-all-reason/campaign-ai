@@ -37,6 +37,7 @@ CAntiHeavyTask::CAntiHeavyTask(ITaskModule* mgr, float powerMod)
 	float x = rand() % circuit->GetTerrainManager()->GetTerrainWidth();
 	float z = rand() % circuit->GetTerrainManager()->GetTerrainHeight();
 	position = AIFloat3(x, circuit->GetMap()->GetElevationAt(x, z), z);
+	isFightRegroup = true;
 }
 
 CAntiHeavyTask::~CAntiHeavyTask()
@@ -107,7 +108,7 @@ void CAntiHeavyTask::RemoveAssignee(CCircuitUnit* unit)
 
 void CAntiHeavyTask::Start(CCircuitUnit* unit)
 {
-	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP) || (State::ENGAGE == state)) {
+	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
@@ -117,62 +118,28 @@ void CAntiHeavyTask::Start(CCircuitUnit* unit)
 
 void CAntiHeavyTask::Update()
 {
-	++updCount;
-
 	/*
 	 * Drop task if no enemy heavy exists
 	 */
-	if (updCount % 32 == 1) {
+	if (updCount % 32 == 0) {
 		if (manager->GetCircuit()->GetEnemyManager()->GetEnemyCost(ROLE_TYPE(HEAVY)) < 1.f) {
 			manager->AbortTask(this);
 			return;
 		}
 	}
 
-	/*
-	 * Merge tasks if possible
-	 */
-	ISquadTask* task = GetMergeTask();
-	if (task != nullptr) {
-		task->Merge(this);
-		units.clear();
-		manager->AbortTask(this);
-		return;
-	}
+	ISquadTask::Update();
+}
 
-	/*
-	 * Regroup if required
-	 */
-	bool wasRegroup = IsInterruptedBy(ISquadInterruption::Kind::REGROUP);
-	bool mustRegroup = IsMustRegroup();
-	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				TRY_UNIT(circuit, unit,
-					unit->CmdFightTo(GetInterruption()->GetGoalPos(), UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
-				)
-			}
-		}
-		return;
-	}
+bool CAntiHeavyTask::IsUpdateDue(int frame) const
+{
+	return (updCount % 2 == 0) && (frame >= lastTouched + FRAMES_PER_SEC);
+}
 
+void CAntiHeavyTask::UpdateTask()
+{
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
-	bool isExecute = (updCount % 2 == 0) && (frame >= lastTouched + FRAMES_PER_SEC);
-	if (!isExecute) {
-		for (CCircuitUnit* unit : units) {
-			isExecute |= unit->IsForceUpdate(frame);
-		}
-		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
-				ActivePath();
-			}
-			return;
-		}
-	}
 	lastTouched = frame;
 
 	/*

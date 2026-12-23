@@ -37,7 +37,6 @@ public:
 	virtual void RemoveAssignee(CCircuitUnit* unit) override;
 
 	virtual void Start(CCircuitUnit* unit) override;
-	virtual void Update() override;
 
 	virtual void OnTravelEnd(CCircuitUnit* unit) override;
 
@@ -46,6 +45,9 @@ public:
 	void SetRoute(const std::vector<springai::AIFloat3>&& waypoints, bool isLoop);
 
 private:
+	virtual bool IsUpdateDue(int frame) const override;
+	virtual void UpdateTask() override;
+	virtual void ResumePath() override;
 	bool FindTargetScripted();
 	bool FindTargetVIP();
 	void ApplyTargetPath(const CQueryPathMulti* query);

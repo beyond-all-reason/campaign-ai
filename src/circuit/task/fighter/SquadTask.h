@@ -9,9 +9,9 @@
 #define SRC_CIRCUIT_TASK_FIGHTER_SQUADTASK_H_
 
 #include "task/fighter/FighterTask.h"
-#include "task/fighter/SquadInterruption.h"
 #include "terrain/path/MicroPather.h"
 
+#include <limits>
 #include <memory>
 
 namespace circuit {
@@ -27,6 +27,10 @@ public:
 	virtual void AssignTo(CCircuitUnit* unit) override;
 	virtual void RemoveAssignee(CCircuitUnit* unit) override;
 
+	virtual void Update() override;
+
+	virtual void OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker) override;
+
 	virtual void Merge(ISquadTask* task);
 
 	bool IsScripted() const { return isScripted; }
@@ -34,14 +38,6 @@ public:
 
 	virtual CCircuitUnit* GetLeader() const override { return leader; }
 	const springai::AIFloat3& GetLeaderPos(int frame) const;
-
-	bool CanGather(CCircuitUnit* unit, int frame) const;
-	float GetGroupRange(int gatherCount) const;
-
-	ISquadInterruption* GetInterruption() const { return interruption.get(); }
-	bool IsInterruptedBy(ISquadInterruption::Kind kind) const {
-		return (interruption != nullptr) && (interruption->GetKind() == kind);
-	}
 
 	// Script API
 	virtual void SetTargetPos(const springai::AIFloat3& pos) override;
@@ -52,11 +48,23 @@ private:
 
 	bool IsMergeSafe() const;
 	ISquadTask* CheckMergeTask();
-	bool StartRegroup(int frame);
 
-	std::unique_ptr<ISquadInterruption> interruption;
+	bool CanRetaliate() const;
+	float GetRetaliationRadius() const;
+	void Retaliate(CEnemyInfo* attacker);
+	CEnemyInfo* FindAttacker(int frame);
+	bool UpdateRetaliation(int frame);
 
 protected:
+	virtual bool IsUpdateDue(int frame) const = 0;
+	virtual void UpdateTask() = 0;
+	virtual void ResumePath();
+	virtual bool UpdateDisengagement() { return false; }
+
+	virtual springai::AIFloat3 GetRetaliationOrigin() const { return -RgtVector; }  // invalid: does not retaliate
+	// Attacks the enemy or moves to the position. Returns false if the task refuses the enemy.
+	virtual bool PursueTarget(CEnemyInfo* enemy, const springai::AIFloat3& pos) { return false; }
+
 	ISquadTask* GetMergeTask();
 	bool IsMustRegroup();
 	void ActivePath(float speed = NO_SPEED_LIMIT);
@@ -64,23 +72,30 @@ protected:
 	void Attack(const int frame);
 	void Attack(const int frame, const bool isGround);
 
-	void StartInterruption(std::unique_ptr<ISquadInterruption> value);
-	// Starts a retaliation against the attacker, or records the attacker in an ongoing retaliation
-	void TriggerRetaliation(CEnemyInfo* attacker, const springai::AIFloat3& origin, bool isReturnAfter);
-	CEnemyInfo* UpdateInterruption(int frame);
-
 	float lowestRange;
 	float highestRange;
 	float lowestSpeed;
 	float highestSpeed;
 	// NOTE: Using unit instead of area directly may save from processing UpdateAreaUsers
 	CCircuitUnit* leader;  // slowest, weakest unit, true leader
+	springai::AIFloat3 groupPos;
 	springai::AIFloat3 prevGroupPos;
+	springai::AIFloat3 retaliationPos;  // invalid: not retaliating
 	std::shared_ptr<CPathInfo> pPath;
 
 	std::map<float, std::set<CCircuitUnit*>> rangeUnits;
+	std::set<ICoreUnit::Id> nextAttackerIds;
 
+	int groupFrame;
 	int attackFrame;
+	int damageFrame = -1;
+
+	ICoreUnit::Id attackerId = -1;  // -1: returning to retaliationPos
+	float retaliationRadius = 0.f;
+	float returnRange = std::numeric_limits<float>::max();  // default: does not return to retaliationPos
+
+	bool isFightRegroup = false;
+	bool isShieldRetreat = false;
 
 	// Script API
 	bool canRetaliate = true;

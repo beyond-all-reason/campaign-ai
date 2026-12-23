@@ -30,7 +30,6 @@
 #include "task/fighter/AntiHeavyTask.h"
 #include "task/fighter/SupportTask.h"
 #include "task/static/SuperTask.h"
-#include "task/fighter/SquadInterruption.h"
 #include "terrain/TerrainManager.h"
 #include "terrain/path/PathFinder.h"
 #include "terrain/path/QueryPathMulti.h"
@@ -1684,7 +1683,7 @@ void CMilitaryManager::SetPassive(bool value)
 	for (const std::set<IFighterTask *> &tasks : fightTasks) {
 		for (IFighterTask *task : tasks) {
 			ISquadTask *squadTask = dynamic_cast<ISquadTask *>(task);
-			if ((squadTask != nullptr) && (squadTask->GetInterruption() != nullptr)) {
+			if (squadTask != nullptr) {
 				squadTask->EndInterruption();
 			}
 		}

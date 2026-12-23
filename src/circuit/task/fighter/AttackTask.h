@@ -34,14 +34,17 @@ private:
 	// Attack role and the squad steps the roles share, in AttackTask.cpp:
 	bool CanAssignToAttack(CCircuitUnit* unit) const;
 	bool IsNearLeader(CCircuitUnit* unit) const;
-	bool UpdateSquad(int executePhase, bool isFightRegroup, float pathSpeed);
+	virtual bool IsUpdateDue(int frame) const override;
+	virtual void UpdateTask() override;
+	virtual void ResumePath() override;
 	void UpdateAttack();
+	virtual springai::AIFloat3 GetRetaliationOrigin() const override;
+	virtual bool PursueTarget(CEnemyInfo* enemy, const springai::AIFloat3& pos) override;
 	void OnSquadIdle(CCircuitUnit* unit);
 	void OnAttackAssigned(CCircuitUnit* unit);
 	void OnAttackRemoved();
 	void FindAttackTarget();
 	void FindAttackTargetScripted();
-	bool ContinueInterruption(int frame);
 	void ApplyAttackTargetPath(const CQueryPathSingle* query);
 	void FallbackFrontPos();
 	void ApplyFrontPos(const CQueryPathMulti* query);
@@ -59,6 +62,7 @@ private:
 
 	// Anti-air role, in AntiAirTask.inl:
 	bool CanAssignToAntiAir(CCircuitUnit* unit) const;
+	virtual bool UpdateDisengagement() override;
 	void UpdateAntiAir();
 	void OnAntiAirIdle(CCircuitUnit* unit);
 	void OnAntiAirDamaged(CCircuitUnit* unit, CEnemyInfo* attacker);
@@ -87,6 +91,7 @@ private:
 	void FallbackArtillery(CCircuitUnit* unit, bool proceed);
 
 	float minPower;
+	springai::AIFloat3 safePos;  // goal of the anti-air disengagement
 };
 
 } // namespace circuit

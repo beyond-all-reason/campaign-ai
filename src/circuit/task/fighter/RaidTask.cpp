@@ -93,7 +93,7 @@ void CRaidTask::RemoveAssignee(CCircuitUnit* unit)
 
 void CRaidTask::Start(CCircuitUnit* unit)
 {
-	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP) || (State::ENGAGE == state)) {
+	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
@@ -101,52 +101,15 @@ void CRaidTask::Start(CCircuitUnit* unit)
 	}
 }
 
-void CRaidTask::Update()
+bool CRaidTask::IsUpdateDue(int frame) const
 {
-	++updCount;
+	return (updCount % 2 == 0) && (frame >= lastTouched + FRAMES_PER_SEC);
+}
 
-	/*
-	 * Merge tasks if possible
-	 */
-	ISquadTask* task = GetMergeTask();
-	if (task != nullptr) {
-		task->Merge(this);
-		units.clear();
-		manager->AbortTask(this);
-		return;
-	}
-
-	/*
-	 * Regroup if required
-	 */
-	bool wasRegroup = IsInterruptedBy(ISquadInterruption::Kind::REGROUP);
-	bool mustRegroup = IsMustRegroup();
-	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				unit->Gather(GetInterruption()->GetGoalPos(), frame);
-			}
-		}
-		return;
-	}
-
+void CRaidTask::UpdateTask()
+{
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
-	bool isExecute = (updCount % 2 == 0) && (frame >= lastTouched + FRAMES_PER_SEC);
-	if (!isExecute) {
-		for (CCircuitUnit* unit : units) {
-			isExecute |= unit->IsForceUpdate(frame);
-		}
-		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
-				ActivePath();
-			}
-			return;
-		}
-	}
 	lastTouched = frame;
 
 	/*

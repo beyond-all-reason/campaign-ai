@@ -28,6 +28,8 @@ public:
 	virtual void OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker) override;
 
 private:
+	virtual bool IsUpdateDue(int frame) const override;
+	virtual void UpdateTask() override;
 	bool FindTarget();
 	void ApplyTargetPath(const CQueryPathMulti* query);
 	void FallbackTargetEmpty();

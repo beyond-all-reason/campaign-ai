@@ -6,7 +6,6 @@
  */
 
 #include "task/fighter/AttackTask.h"
-#include "task/fighter/Disengagement.h"
 #include "map/InfluenceMap.h"
 #include "map/ThreatMap.h"
 #include "module/MilitaryManager.h"
@@ -38,6 +37,9 @@ CAttackTask::CAttackTask(ITaskModule* mgr, FightType type, float minPower, float
 		, minPower(minPower)
 {
 	CCircuitAI* circuit = manager->GetCircuit();
+	isFightRegroup = (type == FightType::BOMB) || (type == FightType::AA);
+	isShieldRetreat = (type == FightType::ATTACK);
+	returnRange = circuit->GetMilitaryManager()->GetRetaliationReturnRange();
 	if (type == FightType::ARTY) {
 		position = circuit->GetSetupManager()->GetBasePos();
 		return;
@@ -148,7 +150,7 @@ void CAttackTask::Start(CCircuitUnit* unit)
 		ExecuteArtillery(unit);
 		return;
 	}
-	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP) || (State::ENGAGE == state)) {
+	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
@@ -159,8 +161,21 @@ void CAttackTask::Start(CCircuitUnit* unit)
 
 void CAttackTask::Update()
 {
-	++updCount;
+	if (GetFightType() == FightType::ARTY) {
+		++updCount;
+		UpdateArtillery();
+		return;
+	}
+	ISquadTask::Update();
+}
 
+bool CAttackTask::IsUpdateDue(int frame) const
+{
+	return updCount % 4 == ((GetFightType() == FightType::BOMB) ? 0 : 2);
+}
+
+void CAttackTask::UpdateTask()
+{
 	switch (GetFightType()) {
 		case FightType::BOMB: {
 			UpdateBomber();
@@ -168,99 +183,58 @@ void CAttackTask::Update()
 		case FightType::AA: {
 			UpdateAntiAir();
 		} break;
-		case FightType::ARTY: {
-			UpdateArtillery();
-		} break;
 		default: {
 			UpdateAttack();
 		} break;
 	}
 }
 
-// Merges and regroups the squad. Returns true on the updates when it looks for a target.
-bool CAttackTask::UpdateSquad(int executePhase, bool isFightRegroup, float pathSpeed)
+void CAttackTask::ResumePath()
 {
-	/*
-	 * Merge tasks if possible
-	 */
-	ISquadTask* task = GetMergeTask();
-	if (task != nullptr) {
-		task->Merge(this);
-		units.clear();
-		// TODO: Deal with cowards?
-		manager->AbortTask(this);
-		return false;
+	if (!pPath->posPath.empty()) {
+		ActivePath((GetFightType() == FightType::ATTACK) ? lowestSpeed : NO_SPEED_LIMIT);
 	}
-
-	/*
-	 * Regroup if required
-	 */
-	bool wasRegroup = IsInterruptedBy(ISquadInterruption::Kind::REGROUP);
-	bool mustRegroup = IsMustRegroup();
-	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				if (isFightRegroup) {
-					TRY_UNIT(circuit, unit,
-						unit->CmdFightTo(GetInterruption()->GetGoalPos(), UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
-					)
-				} else {
-					unit->Gather(GetInterruption()->GetGoalPos(), frame);
-				}
-			}
-		}
-		return false;
-	}
-
-	CCircuitAI* circuit = manager->GetCircuit();
-	const int frame = circuit->GetLastFrame();
-	bool isExecute = (updCount % 4 == executePhase);
-	if (!isExecute) {
-		for (CCircuitUnit* unit : units) {
-			isExecute |= unit->IsForceUpdate(frame);
-		}
-		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
-				ActivePath(pathSpeed);
-			}
-			return false;
-		}
-	}
-	return true;
 }
 
 void CAttackTask::UpdateAttack()
 {
-	if (!UpdateSquad(2, false, lowestSpeed)) {
+	if (isScripted) {
+		FindAttackTargetScripted();
+		if (GetTarget() == nullptr) {
+			FindAttackTarget();
+		}
+	} else {
+		FindAttackTarget();
+	}
+
+	if (GetTarget() != nullptr) {
+		PursueTarget(GetTarget(), position);
 		return;
 	}
-	if (updCount % 4 == 2) {
-		ISquadTask::Update();
-		if (leader == nullptr) {  // task aborted
-			return;
-		}
+
+	state = State::ROAM;
+	if (IsQueryReady(leader)) {
+		FallbackFrontPos();
 	}
+}
+
+AIFloat3 CAttackTask::GetRetaliationOrigin() const
+{
+	return (GetFightType() == FightType::ATTACK)
+			? leader->GetPos(manager->GetCircuit()->GetLastFrame())
+			: ISquadTask::GetRetaliationOrigin();
+}
+
+bool CAttackTask::PursueTarget(CEnemyInfo* enemy, const AIFloat3& pos)
+{
+	SetTarget(enemy);
+	position = pos;
 
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
 	const AIFloat3& startPos = leader->GetPos(frame);
-	const bool isInterrupted = ContinueInterruption(frame);
-	if (!isInterrupted) {
-		if (isScripted) {
-			FindAttackTargetScripted();
-			if (GetTarget() == nullptr) {
-				FindAttackTarget();
-			}
-		} else {
-			FindAttackTarget();
-		}
-	}
-
 	state = State::ROAM;
-	if (GetTarget() != nullptr) {
+	if (enemy != nullptr) {
 		const float slack = (circuit->GetInflMap()->GetAllyDefendInflAt(position) > INFL_EPS) ? 300.f : 100.f;
 		if (geom::is_in_range(position, startPos, highestRange + slack)) {
 			int xs, ys, xe, ye;
@@ -269,24 +243,19 @@ void CAttackTask::UpdateAttack()
 			if (GetHitTest()(int2(xs, ys), int2(xe, ye))) {
 				state = State::ENGAGE;
 				Attack(frame);
-				return;
+				return true;
 			}
 		}
 	}
 
 	if (!IsQueryReady(leader)) {
-		return;
-	}
-
-	if ((GetTarget() == nullptr) && !isInterrupted) {
-		FallbackFrontPos();
-		return;
+		return true;
 	}
 
 	const AIFloat3& endPos = position;
 	CPathFinder* pathfinder = circuit->GetPathfinder();
 	const float eps = pathfinder->GetSquareSize();
-	const float pathRange = (GetTarget() != nullptr) ? std::max(highestRange - eps, eps) : eps;
+	const float pathRange = (enemy != nullptr) ? std::max(highestRange - eps, eps) : eps;
 
 	std::shared_ptr<IPathQuery> query = pathfinder->CreatePathSingleQuery(
 			leader, circuit->GetThreatMap(),
@@ -297,18 +266,6 @@ void CAttackTask::UpdateAttack()
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
 		this->ApplyAttackTargetPath(static_cast<const CQueryPathSingle*>(query));
 	});
-}
-
-bool CAttackTask::ContinueInterruption(int frame)
-{
-	CEnemyInfo* enemy = UpdateInterruption(frame);
-	ISquadInterruption* interruption = GetInterruption();
-	if (interruption == nullptr) {
-		return false;
-	}
-
-	SetTarget(enemy);
-	position = (enemy != nullptr) ? enemy->GetPos() : interruption->GetGoalPos();
 	return true;
 }
 
@@ -355,11 +312,7 @@ void CAttackTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 		case FightType::AA: {
 			OnAntiAirDamaged(unit, attacker);
 		} break;
-		case FightType::ARTY: {
-			ISquadTask::OnUnitDamaged(unit, attacker);
-		} break;
 		default: {
-			TriggerRetaliation(attacker, GetLeaderPos(manager->GetCircuit()->GetLastFrame()), true); // TODO: better called in OnUnitDamaged
 			ISquadTask::OnUnitDamaged(unit, attacker);
 		} break;
 	}

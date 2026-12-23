@@ -22,12 +22,13 @@ public:
 	virtual void RemoveAssignee(CCircuitUnit* unit) override;
 
 	virtual void Start(CCircuitUnit* unit) override;
-	virtual void Update() override;
 	virtual void Stop(bool done);
 
 	virtual void OnUnitIdle(CCircuitUnit* unit) override;
 
 private:
+	virtual bool IsUpdateDue(int frame) const override;
+	virtual void UpdateTask() override;
 	bool FindTarget();
 	void ApplyTargetPath(const CQueryPathMulti* query);
 	void FallbackRaid();

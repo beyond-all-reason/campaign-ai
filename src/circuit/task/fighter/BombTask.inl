@@ -19,10 +19,6 @@ bool CAttackTask::CanAssignToBomber(CCircuitUnit* unit) const
 
 void CAttackTask::UpdateBomber()
 {
-	if (!UpdateSquad(0, true, NO_SPEED_LIMIT)) {
-		return;
-	}
-
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
 

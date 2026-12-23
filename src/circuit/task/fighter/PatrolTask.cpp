@@ -41,8 +41,10 @@ CPatrolTask::CPatrolTask(ITaskModule* mgr, const AIFloat3& position)
 		, routeImpatienceFrame(std::numeric_limits<int>::max())
 {
 	SetTargetPos(position);
+	isMergeAllowed = false;
 	isRegroupAllowed = false;
 	isScripted = true;
+	isShieldRetreat = true;
 }
 
 CPatrolTask::~CPatrolTask()
@@ -84,52 +86,24 @@ void CPatrolTask::RemoveAssignee(CCircuitUnit* unit)
 	}
 }
 
-void CPatrolTask::Update()
+bool CPatrolTask::IsUpdateDue(int frame) const
 {
-	if (leader == nullptr) {  // possible due to AS creation
-		return;
+	return updCount % 16 == 2;
+}
+
+void CPatrolTask::ResumePath()
+{
+	// NOTE: after REGROUP resume patrolling the active waypoint;
+	// route travel actions are plain CMoveAction per waypoint
+	if (hasRoute) {
+		IssueMove();
 	}
+}
 
-	++updCount;
-
-	/*
-	 * Regroup if required
-	 */
-	bool wasRegroup = IsInterruptedBy(ISquadInterruption::Kind::REGROUP);
-	bool mustRegroup = IsMustRegroup();
-	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				unit->Gather(GetInterruption()->GetGoalPos(), frame);
-			}
-		}
-		return;
-	}
-
+void CPatrolTask::UpdateTask()
+{
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
-	bool isExecute = (updCount % 16 == 2);
-	if (!isExecute) {
-		for (CCircuitUnit* unit : units) {
-			isExecute |= unit->IsForceUpdate(frame);
-		}
-		if (!isExecute) {
-			// NOTE: after REGROUP resume patrolling the active waypoint;
-			// route travel actions are plain CMoveAction per waypoint
-			if (wasRegroup && hasRoute) {
-				IssueMove();
-			}
-			return;
-		}
-	} else {
-		ISquadTask::Update();
-		if (leader == nullptr) {  // task aborted
-			return;
-		}
-	}
 
 	/*
 	 * Update target

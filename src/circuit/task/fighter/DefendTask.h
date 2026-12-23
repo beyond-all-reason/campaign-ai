@@ -26,7 +26,6 @@ public:
 
 	virtual void Start(CCircuitUnit* unit) override;
 	virtual void Update() override;
-	virtual void OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker) override;
 
 	virtual void OnTravelEnd(CCircuitUnit* unit) override;
 
@@ -43,13 +42,19 @@ protected:
 
 private:
 	virtual void Merge(ISquadTask* task) override;
+	virtual bool IsUpdateDue(int frame) const override;
+	virtual void UpdateTask() override;
+	virtual void ResumePath() override;
+	void PursueFoundTarget();
 	bool FindTarget();
 	bool FindTargetScripted();
 	CEnemyInfo* GetVipTarget() const;
 	bool CanAcceptTarget(CEnemyInfo* enemy) const;
-	bool IsInEngageRange(const springai::AIFloat3& pos) const;
 	bool AcceptTarget(CEnemyInfo* enemy);
+	bool IsInEngageRange(const springai::AIFloat3& pos) const;
 	void ApplyTargetPath(const CQueryPathMulti* query);
+	virtual springai::AIFloat3 GetRetaliationOrigin() const override;
+	virtual bool PursueTarget(CEnemyInfo* enemy, const springai::AIFloat3& pos) override;
 	void FallbackFrontPos();
 	void ApplyFrontPos(const CQueryPathMulti* query);
 	void FallbackBasePos();
