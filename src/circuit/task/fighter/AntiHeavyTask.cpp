@@ -107,7 +107,7 @@ void CAntiHeavyTask::RemoveAssignee(CCircuitUnit* unit)
 
 void CAntiHeavyTask::Start(CCircuitUnit* unit)
 {
-	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
+	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP) || (State::ENGAGE == state)) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
@@ -143,16 +143,16 @@ void CAntiHeavyTask::Update()
 	/*
 	 * Regroup if required
 	 */
-	bool wasRegroup = (State::REGROUP == state);
+	bool wasRegroup = IsInterruptedBy(ISquadInterruption::Kind::REGROUP);
 	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
+	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
 		if (mustRegroup) {
 			CCircuitAI* circuit = manager->GetCircuit();
 			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
 			for (CCircuitUnit* unit : units) {
 				unit->GetTravelAct()->StateWait();
 				TRY_UNIT(circuit, unit,
-					unit->CmdFightTo(groupPos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
+					unit->CmdFightTo(GetInterruption()->GetGoalPos(), UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
 				)
 			}
 		}

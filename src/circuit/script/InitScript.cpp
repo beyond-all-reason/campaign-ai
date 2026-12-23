@@ -999,6 +999,9 @@ void CInitScript::RegisterISquadTask(asIScriptEngine* engine, const char* cls)
 {
 	RegisterIFighterTask<T>(engine, cls);
 	RegisterCast<IFighterTask, T>(engine, "IFighterTask", cls);
+	int r = engine->RegisterObjectProperty(cls, "bool canRetaliate", asOFFSET(T, canRetaliate)); ASSERT(r >= 0);
+	r = engine->RegisterObjectProperty(cls, "float retaliationRange", asOFFSET(T, retaliationRange)); ASSERT(r >= 0);
+	r = engine->RegisterObjectMethod(cls, "void EndInterruption()", asMETHOD(T, EndInterruption), asCALL_THISCALL); ASSERT(r >= 0);
 }
 
 void CInitScript::RegisterCRecruitTask(asIScriptEngine* engine)

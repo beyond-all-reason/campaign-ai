@@ -43,11 +43,13 @@ CMilitaryScript::CMilitaryScript(CScriptManager* scr, CMilitaryManager* mgr)
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void SetWatchdogEnabled(bool)", asMETHOD(CMilitaryManager, SetWatchdogEnabled), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void SetDefenceTasksEnabled(bool)", asMETHOD(CMilitaryManager, SetDefenceTasksEnabled), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void SetTriggersStepEnabled(bool)", asMETHOD(CMilitaryManager, SetTriggersStepEnabled), asCALL_THISCALL); ASSERT(r >= 0);
+	r = engine->RegisterObjectMethod("CMilitaryManager", "void SetPassive(bool)", asMETHOD(CMilitaryManager, SetPassive), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "IUnitTask@+ GetTaskById(Id) const", asMETHOD(CMilitaryManager, GetTaskById), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void AssignTask(CCircuitUnit@, IUnitTask@+)", asMETHODPR(CMilitaryManager, AssignTask, (CCircuitUnit*, IUnitTask*), void), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void AddTriggerZone(Id, CPolygon@+)", asMETHOD(CMilitaryManager, AddTriggerZone), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectMethod("CMilitaryManager", "void DelTriggerZone(Id)", asMETHOD(CMilitaryManager, DelTriggerZone), asCALL_THISCALL); ASSERT(r >= 0);
 	r = engine->RegisterObjectProperty("CMilitaryManager", "bool isScriptDefence", asOFFSET(CMilitaryManager, isScriptDefence)); ASSERT(r >= 0);
+	r = engine->RegisterObjectProperty("CMilitaryManager", "bool canRetaliate", asOFFSET(CMilitaryManager, canRetaliate)); ASSERT(r >= 0);
 
 	// NOTE: Config's "quota" scattered across CMilitaryManager, CEnemyManager, CThreatMap, CFactoryManager, CSetupManager
 	r = engine->RegisterObjectType("SQuotaMilitary", 0, asOBJ_REF | asOBJ_NOCOUNT); ASSERT(r >= 0);

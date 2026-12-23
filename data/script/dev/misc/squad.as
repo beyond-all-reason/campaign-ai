@@ -17,6 +17,8 @@ enum ESquadParam {
 	REPEAT_DELAY = 7,
 	GROUP_RANGE  = 8,
 	SAME_SPEED   = 9,
+	CAN_RETALIATE     = 10,
+	RETALIATION_RANGE = 11,
 }
 
 enum ESquadTask {
@@ -67,6 +69,11 @@ class Squad {
 		fighterTask.retreat = req.retreat;
 		fighterTask.groupRange = req.groupRange;
 		fighterTask.isSameSpeed = req.isSameSpeed;
+		ISquadTask@ squadTask = cast<ISquadTask>(newTask);
+		if (squadTask !is null) {
+			squadTask.canRetaliate = req.canRetaliate;
+			squadTask.retaliationRange = req.retaliationRange;
+		}
 		mgr.SetTaskToSquad(task.id, this);
 	}
 
@@ -148,6 +155,7 @@ class Squad {
 		fighterTask.attackRange = 0.f;
 		fighterTask.baseDefRange = 0.f;
 		fighterTask.retreat = 0.f;
+		cast<ISquadTask>(task).canRetaliate = false;
 	}
 
 	void SetPosition(const AIFloat3& in pos) {
@@ -166,8 +174,12 @@ class Squad {
 	}
 
 	void SetPriorityTarget(Id enemyId) {
-		if (task.GetType() == Task::Type::FIGHTER && state == ESquadState::FINISHED && !mgr.IsRetreating(this))
-			cast<IFighterTask>(task).vipTargetId = enemyId;
+		if (task.GetType() != Task::Type::FIGHTER || state != ESquadState::FINISHED || mgr.IsRetreating(this))
+			return;
+		cast<IFighterTask>(task).vipTargetId = enemyId;
+		ISquadTask@ squadTask = cast<ISquadTask>(task);
+		if (squadTask !is null)
+			squadTask.EndInterruption();
 	}
 
 	void SetGroupRange(float range) {
@@ -178,6 +190,18 @@ class Squad {
 	void SetIsSameSpeed(bool value) {
 		if (task.GetType() == Task::Type::FIGHTER)
 			cast<IFighterTask>(task).isSameSpeed = value;
+	}
+
+	void SetCanRetaliate(bool value) {
+		ISquadTask@ squadTask = cast<ISquadTask>(task);
+		if (squadTask !is null && !mgr.IsRetreating(this))
+			squadTask.canRetaliate = value;
+	}
+
+	void SetRetaliationRange(float range) {
+		ISquadTask@ squadTask = cast<ISquadTask>(task);
+		if (squadTask !is null)
+			squadTask.retaliationRange = range;
 	}
 
 	void ApplyPathingParams() {
@@ -251,6 +275,8 @@ class Request {
 		defendTask.retreat = this.retreat;
 		defendTask.groupRange = this.groupRange;
 		defendTask.isSameSpeed = this.isSameSpeed;
+		defendTask.canRetaliate = this.canRetaliate;
+		defendTask.retaliationRange = this.retaliationRange;
 		return task;
 	}
 
@@ -265,6 +291,8 @@ class Request {
 	float retreat = 0.f;
 	float groupRange = -1.f;  // -1: default calculated
 	bool isSameSpeed = true;
+	bool canRetaliate = false;  // defaults to off for scripted squads
+	float retaliationRange = -1.f;  // -1: default is a calculated range
 
 	int unitNum = 0;
 	bool isRepeat = false;  // re-create on squad killed
@@ -332,6 +360,12 @@ class Manager {
 			} break;
 			case ESquadParam::SAME_SPEED: {
 				req.isSameSpeed = LuaMsg::ToBool(kv[1]);
+			} break;
+			case ESquadParam::CAN_RETALIATE: {
+				req.canRetaliate = LuaMsg::ToBool(kv[1]);
+			} break;
+			case ESquadParam::RETALIATION_RANGE: {
+				req.retaliationRange = parseFloat(kv[1]);
 			} break;
 			default: break;
 			}
@@ -636,7 +670,9 @@ class Manager {
 		for (uint i = 0; i < retreatingSquads.length();) {
 			Squad@ squad = retreatingSquads[i];
 			const AIFloat3 basePos = aiSetupMgr.basePos;
-			cast<IFighterTask>(squad.task).SetTargetPos(basePos);  // the base can move
+			IFighterTask@ fighterTask = cast<IFighterTask>(squad.task);
+			if (fighterTask.GetTargetPos() != basePos)  // the base can move
+				fighterTask.SetTargetPos(basePos);
 			if (!IsAnyUnitInRange(squad, basePos, RETREAT_ARRIVE_RANGE)) {
 				++i;
 				continue;
@@ -820,6 +856,14 @@ class Manager {
 			case ESquadParam::SAME_SPEED: {
 				squad.SetIsSameSpeed(LuaMsg::ToBool(kv[1]));
 			} break;
+			case ESquadParam::CAN_RETALIATE: {
+				squad.req.canRetaliate = LuaMsg::ToBool(kv[1]);
+				squad.SetCanRetaliate(squad.req.canRetaliate);
+			} break;
+			case ESquadParam::RETALIATION_RANGE: {
+				squad.req.retaliationRange = parseFloat(kv[1]);
+				squad.SetRetaliationRange(squad.req.retaliationRange);
+			} break;
 			default: break;
 			}
 		}
@@ -923,6 +967,7 @@ class Manager {
 		fighterTask.attackRange = squad.req.attackRange;
 		fighterTask.baseDefRange = -1.f;
 		fighterTask.retreat = squad.req.retreat;
+		cast<ISquadTask>(squad.task).canRetaliate = squad.req.canRetaliate;
 	}
 
 	bool IsRetreating(Squad@ squad) {

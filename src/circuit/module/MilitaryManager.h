@@ -187,6 +187,11 @@ public:
 
 	float GetRangeUnitCountCompensatorScale();
 
+	bool CanRetaliate() const { return canRetaliate && !isPassive; }
+	float GetRetaliationMoveTime() const { return retaliationMoveTime; }
+	int GetRetaliationChaseFrames() const { return retaliationChaseFrames; }
+	float GetRetaliationReturnRange() const { return retaliationReturnRange; }
+
 	// Script hooks
 	void PointReached(IUnitTask* task);
 
@@ -198,6 +203,7 @@ public:
 	void SetTriggersStepEnabled(bool isEnabled);
 	void AddTriggerZone(CGridRegion::Id zoneId, geom::CPolygon* poly);
 	void DelTriggerZone(CGridRegion::Id zoneId);
+	void SetPassive(bool value);
 private:
 	void UpdateTriggersStep();
 
@@ -295,6 +301,12 @@ private:
 	std::shared_ptr<IMainJob> defend;
 	std::vector<std::pair<springai::AIFloat3, BuildVector>> buildDefence;  // pos: defences
 	bool isScriptDefence = false; // Script API
+	bool canRetaliate = true; // Script API
+	bool isPassive = false;
+
+	float retaliationMoveTime = 5.f;  // seconds
+	int retaliationChaseFrames = 10 * FRAMES_PER_SEC;
+	float retaliationReturnRange = 256.f;
 
 	struct STriggerZone {  // Custom trigger zone
 		CGridRegion region;

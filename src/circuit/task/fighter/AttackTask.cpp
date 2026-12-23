@@ -6,6 +6,7 @@
  */
 
 #include "task/fighter/AttackTask.h"
+#include "task/fighter/Disengagement.h"
 #include "map/InfluenceMap.h"
 #include "map/ThreatMap.h"
 #include "module/MilitaryManager.h"
@@ -147,7 +148,7 @@ void CAttackTask::Start(CCircuitUnit* unit)
 		ExecuteArtillery(unit);
 		return;
 	}
-	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
+	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP) || (State::ENGAGE == state)) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
@@ -194,9 +195,9 @@ bool CAttackTask::UpdateSquad(int executePhase, bool isFightRegroup, float pathS
 	/*
 	 * Regroup if required
 	 */
-	bool wasRegroup = (State::REGROUP == state);
+	bool wasRegroup = IsInterruptedBy(ISquadInterruption::Kind::REGROUP);
 	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
+	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
 		if (mustRegroup) {
 			CCircuitAI* circuit = manager->GetCircuit();
 			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
@@ -204,10 +205,10 @@ bool CAttackTask::UpdateSquad(int executePhase, bool isFightRegroup, float pathS
 				unit->GetTravelAct()->StateWait();
 				if (isFightRegroup) {
 					TRY_UNIT(circuit, unit,
-						unit->CmdFightTo(groupPos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
+						unit->CmdFightTo(GetInterruption()->GetGoalPos(), UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
 					)
 				} else {
-					unit->Gather(groupPos, frame);
+					unit->Gather(GetInterruption()->GetGoalPos(), frame);
 				}
 			}
 		}
@@ -246,13 +247,16 @@ void CAttackTask::UpdateAttack()
 	CCircuitAI* circuit = manager->GetCircuit();
 	const int frame = circuit->GetLastFrame();
 	const AIFloat3& startPos = leader->GetPos(frame);
-	if (isScripted) {
-		FindAttackTargetScripted();
-		if (GetTarget() == nullptr) {
+	const bool isInterrupted = ContinueInterruption(frame);
+	if (!isInterrupted) {
+		if (isScripted) {
+			FindAttackTargetScripted();
+			if (GetTarget() == nullptr) {
+				FindAttackTarget();
+			}
+		} else {
 			FindAttackTarget();
 		}
-	} else {
-		FindAttackTarget();
 	}
 
 	state = State::ROAM;
@@ -274,7 +278,7 @@ void CAttackTask::UpdateAttack()
 		return;
 	}
 
-	if (GetTarget() == nullptr) {
+	if ((GetTarget() == nullptr) && !isInterrupted) {
 		FallbackFrontPos();
 		return;
 	}
@@ -282,7 +286,7 @@ void CAttackTask::UpdateAttack()
 	const AIFloat3& endPos = position;
 	CPathFinder* pathfinder = circuit->GetPathfinder();
 	const float eps = pathfinder->GetSquareSize();
-	const float pathRange = std::max(highestRange - eps, eps);
+	const float pathRange = (GetTarget() != nullptr) ? std::max(highestRange - eps, eps) : eps;
 
 	std::shared_ptr<IPathQuery> query = pathfinder->CreatePathSingleQuery(
 			leader, circuit->GetThreatMap(),
@@ -293,6 +297,19 @@ void CAttackTask::UpdateAttack()
 	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
 		this->ApplyAttackTargetPath(static_cast<const CQueryPathSingle*>(query));
 	});
+}
+
+bool CAttackTask::ContinueInterruption(int frame)
+{
+	CEnemyInfo* enemy = UpdateInterruption(frame);
+	ISquadInterruption* interruption = GetInterruption();
+	if (interruption == nullptr) {
+		return false;
+	}
+
+	SetTarget(enemy);
+	position = (enemy != nullptr) ? enemy->GetPos() : interruption->GetGoalPos();
+	return true;
 }
 
 void CAttackTask::OnUnitIdle(CCircuitUnit* unit)
@@ -338,7 +355,11 @@ void CAttackTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 		case FightType::AA: {
 			OnAntiAirDamaged(unit, attacker);
 		} break;
+		case FightType::ARTY: {
+			ISquadTask::OnUnitDamaged(unit, attacker);
+		} break;
 		default: {
+			TriggerRetaliation(attacker, GetLeaderPos(manager->GetCircuit()->GetLastFrame()), true); // TODO: better called in OnUnitDamaged
 			ISquadTask::OnUnitDamaged(unit, attacker);
 		} break;
 	}

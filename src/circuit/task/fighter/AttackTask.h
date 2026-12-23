@@ -41,6 +41,7 @@ private:
 	void OnAttackRemoved();
 	void FindAttackTarget();
 	void FindAttackTargetScripted();
+	bool ContinueInterruption(int frame);
 	void ApplyAttackTargetPath(const CQueryPathSingle* query);
 	void FallbackFrontPos();
 	void ApplyFrontPos(const CQueryPathMulti* query);

@@ -133,15 +133,15 @@ void CDefendTask::Update()
 	/*
 	 * Regroup if required
 	 */
-	bool wasRegroup = (State::REGROUP == state);
+	bool wasRegroup = IsInterruptedBy(ISquadInterruption::Kind::REGROUP);
 	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
+	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
 		if (mustRegroup) {
 			CCircuitAI* circuit = manager->GetCircuit();
 			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
 			for (CCircuitUnit* unit : units) {
 				unit->GetTravelAct()->StateWait();
-				unit->Gather(groupPos, frame);
+				unit->Gather(GetInterruption()->GetGoalPos(), frame);
 			}
 		}
 		return;
@@ -170,17 +170,20 @@ void CDefendTask::Update()
 	/*
 	 * Update target
 	 */
-	const bool isTargetsFound = isScripted ? FindTargetVIP() : FindTarget();
+	CEnemyInfo* vipTarget = GetVipTarget();
+	if ((vipTarget != nullptr) && IsInEngageRange(vipTarget->GetPos())) {
+		EndInterruption();
+	}
+	const bool isTargetsFound = AcceptTarget(UpdateInterruption(frame))
+		|| AcceptTarget(vipTarget)
+		|| (isScripted ? FindTargetScripted() : FindTarget());
 
 	const AIFloat3& startPos = leader->GetPos(frame);
 	state = State::ROAM;
-	if ((GetTarget() != nullptr) || isTargetsFound) {
-		const float slack = (circuit->GetInflMap()->GetAllyDefendInflAt(foundPos) > INFL_EPS) ? 500.f : 300.f;
-		if (geom::is_in_range(foundPos, startPos, highestRange + slack)) {
-			state = State::ENGAGE;
-			Attack(frame);
-			return;
-		}
+	if (((GetTarget() != nullptr) || isTargetsFound) && IsInEngageRange(foundPos)) {
+		state = State::ENGAGE;
+		Attack(frame);
+		return;
 	}
 
 	if (!IsQueryReady(leader)) {
@@ -210,6 +213,17 @@ void CDefendTask::Update()
 	});
 }
 
+void CDefendTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
+{
+	CEnemyInfo* vipTarget = GetVipTarget();
+	if (vipTarget == nullptr) {
+		TriggerRetaliation(attacker, position, false);
+	} else if (!IsInEngageRange(vipTarget->GetPos())) {
+		TriggerRetaliation(attacker, GetLeaderPos(manager->GetCircuit()->GetLastFrame()), false);
+	}
+	ISquadTask::OnUnitDamaged(unit, attacker);
+}
+
 void CDefendTask::OnTravelEnd(CCircuitUnit* unit)
 {
 	if (unit == leader) {
@@ -219,7 +233,7 @@ void CDefendTask::OnTravelEnd(CCircuitUnit* unit)
 
 void CDefendTask::SetTargetPos(const AIFloat3& pos)
 {
-	targetPos = pos;
+	ISquadTask::SetTargetPos(pos);
 	position = pos;
 }
 
@@ -404,21 +418,27 @@ bool CDefendTask::FindTargetScripted()
 	// Return: target, startPos=leader->pos, enemyPositions
 }
 
-bool CDefendTask::FindTargetVIP()
+CEnemyInfo* CDefendTask::GetVipTarget() const
 {
-	CCircuitAI* circuit = manager->GetCircuit();
-	CEnemyInfo* enemy = (vipTargetId >= 0) ? circuit->GetEnemyInfo(vipTargetId) : nullptr;
+	if (!isScripted || (vipTargetId < 0) || (leader == nullptr)) {
+		return nullptr;
+	}
+	CEnemyInfo* enemy = manager->GetCircuit()->GetEnemyInfo(vipTargetId);
+	return CanAcceptTarget(enemy) ? enemy : nullptr;
+}
 
+bool CDefendTask::CanAcceptTarget(CEnemyInfo* enemy) const
+{
 	if ((enemy == nullptr) || enemy->IsHidden()) {
-		return FindTargetScripted();
+		return false;
 	}
 
+	CCircuitAI* circuit = manager->GetCircuit();
 	CTerrainManager* terrainMgr = circuit->GetTerrainManager();
 	SArea* area = leader->GetArea();
-	const AIFloat3& ePos = enemy->GetPos();
 
-	if (!terrainMgr->CanMoveToPos(area, ePos)) {
-		return FindTargetScripted();
+	if (!terrainMgr->CanMoveToPos(area, enemy->GetPos())) {
+		return false;
 	}
 
 	CMap* map = circuit->GetMap();
@@ -426,17 +446,30 @@ bool CDefendTask::FindTargetVIP()
 	const float weaponRange = cdef->GetMaxRange() * 0.9f;
 	const int canTargetCat = cdef->GetTargetCategory();
 
-	if (!CanAttackTarget(cdef, enemy, map, weaponRange, canTargetCat)) {
-		return FindTargetScripted();
+	return CanAttackTarget(cdef, enemy, map, weaponRange, canTargetCat);
+}
+
+bool CDefendTask::IsInEngageRange(const AIFloat3& pos) const
+{
+	CCircuitAI* circuit = manager->GetCircuit();
+	const float slack = (circuit->GetInflMap()->GetAllyDefendInflAt(pos) > INFL_EPS) ? 500.f : 300.f;
+	return geom::is_in_range(pos, leader->GetPos(circuit->GetLastFrame()), highestRange + slack);
+}
+
+bool CDefendTask::AcceptTarget(CEnemyInfo* enemy)
+{
+	if (!CanAcceptTarget(enemy)) {
+		return false;
 	}
 
+	const AIFloat3& ePos = enemy->GetPos();
 	enemyPositions.clear();
 	enemyPositions.push_back(ePos);
 
 	SetTarget(enemy);
 	foundPos = ePos;
 
-	circuit->GetThreatMap()->SetThreatType(leader);
+	manager->GetCircuit()->GetThreatMap()->SetThreatType(leader);
 	return true;
 	// Return: target, startPos=leader->pos, enemyPositions
 }

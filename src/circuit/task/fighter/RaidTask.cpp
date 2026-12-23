@@ -93,7 +93,7 @@ void CRaidTask::RemoveAssignee(CCircuitUnit* unit)
 
 void CRaidTask::Start(CCircuitUnit* unit)
 {
-	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
+	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP) || (State::ENGAGE == state)) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
@@ -119,15 +119,15 @@ void CRaidTask::Update()
 	/*
 	 * Regroup if required
 	 */
-	bool wasRegroup = (State::REGROUP == state);
+	bool wasRegroup = IsInterruptedBy(ISquadInterruption::Kind::REGROUP);
 	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
+	if (IsInterruptedBy(ISquadInterruption::Kind::REGROUP)) {
 		if (mustRegroup) {
 			CCircuitAI* circuit = manager->GetCircuit();
 			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
 			for (CCircuitUnit* unit : units) {
 				unit->GetTravelAct()->StateWait();
-				unit->Gather(groupPos, frame);
+				unit->Gather(GetInterruption()->GetGoalPos(), frame);
 			}
 		}
 		return;
