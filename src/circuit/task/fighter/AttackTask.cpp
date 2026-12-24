@@ -200,7 +200,7 @@ bool CAttackTask::UpdateSquad(int executePhase, float pathSpeed)
 	 */
 	const bool wasInterrupted = IsInterrupted();
 	UpdateInterrupt();
-	if (IsInterrupted()) {
+	if (IsInterrupted() && (State::RETALIATE != state)) {
 		return false;
 	}
 
@@ -212,6 +212,9 @@ bool CAttackTask::UpdateSquad(int executePhase, float pathSpeed)
 			isExecute |= unit->IsForceUpdate(frame);
 		}
 		if (!isExecute) {
+			if ((State::RETALIATE == state) && UpdateRetaliate()) {
+				return false;
+			}
 			if (wasInterrupted && !pPath->posPath.empty()) {
 				ActivePath(pathSpeed);
 			}
@@ -245,7 +248,9 @@ void CAttackTask::UpdateAttack()
 		FindAttackTarget();
 	}
 
-	state = State::ROAM;
+	if (State::RETALIATE != state) {
+		state = State::ROAM;
+	}
 	if (GetTarget() != nullptr) {
 		const float slack = (circuit->GetInflMap()->GetAllyDefendInflAt(position) > INFL_EPS) ? 300.f : 100.f;
 		if (geom::is_in_range(position, startPos, highestRange + slack)) {
@@ -258,6 +263,10 @@ void CAttackTask::UpdateAttack()
 				return;
 			}
 		}
+	}
+
+	if (UpdateRetaliate()) {
+		return;
 	}
 
 	if (!IsQueryReady(leader)) {

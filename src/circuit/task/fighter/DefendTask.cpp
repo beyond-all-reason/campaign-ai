@@ -136,7 +136,7 @@ void CDefendTask::Update()
 	 */
 	const bool wasInterrupted = IsInterrupted();
 	UpdateInterrupt();
-	if (IsInterrupted()) {
+	if (IsInterrupted() && (State::RETALIATE != state)) {
 		return;
 	}
 
@@ -148,6 +148,9 @@ void CDefendTask::Update()
 			isExecute |= unit->IsForceUpdate(frame);
 		}
 		if (!isExecute) {
+			if ((State::RETALIATE == state) && UpdateRetaliate()) {
+				return;
+			}
 			if (wasInterrupted && !pPath->posPath.empty()) {
 				ActivePath(lowestSpeed);
 			}
@@ -166,7 +169,9 @@ void CDefendTask::Update()
 	const bool isTargetsFound = isScripted ? FindTargetVIP() : FindTarget();
 
 	const AIFloat3& startPos = leader->GetPos(frame);
-	state = State::ROAM;
+	if (State::RETALIATE != state) {
+		state = State::ROAM;
+	}
 	if ((GetTarget() != nullptr) || isTargetsFound) {
 		const float slack = (circuit->GetInflMap()->GetAllyDefendInflAt(foundPos) > INFL_EPS) ? 500.f : 300.f;
 		if (geom::is_in_range(foundPos, startPos, highestRange + slack)) {
@@ -174,6 +179,10 @@ void CDefendTask::Update()
 			Attack(frame);
 			return;
 		}
+	}
+
+	if (UpdateRetaliate()) {
+		return;
 	}
 
 	if (!IsQueryReady(leader)) {

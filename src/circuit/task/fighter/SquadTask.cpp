@@ -110,7 +110,7 @@ void ISquadTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 	if (IsMustDisengage(attacker)) {
 		Disengage();
 	} else if (IsMustRetaliate(attacker)) {
-		Retaliate(attacker);
+		SetRetaliateTarget(attacker);
 	}
 }
 
@@ -143,6 +143,7 @@ void ISquadTask::Merge(ISquadTask* task)
 void ISquadTask::SetTargetPos(const AIFloat3& pos)
 {
 	targetPos = pos;
+	retaliateTargetId = -1;
 	if (State::RETALIATE == state) {
 		state = State::ROAM;  // receiving a new position from the mission ends retaliations
 	}
@@ -530,47 +531,60 @@ bool ISquadTask::IsMustRetaliate(CEnemyInfo* attacker) const
 		&& CanAttackTarget(cdef, attacker, circuit->GetMap(), heightLimit, cdef->GetTargetCategory());
 }
 
-void ISquadTask::Retaliate(CEnemyInfo* attacker)
+void ISquadTask::SetRetaliateTarget(CEnemyInfo* attacker)
 {
 	const int frame = manager->GetCircuit()->GetLastFrame();
 	retaliateFrame = frame;
+	if ((State::RETALIATE != state) || (retaliateTargetId < 0)) {
+		retaliateTargetId = attacker->GetId();
+	}
+	leader->ForceUpdate(frame + THREAT_UPDATE_RATE);  // prevent skipped updates when retreat is disabled
+}
+
+// Returns true while the squad retaliates _or_ returns to its leash point.
+bool ISquadTask::UpdateRetaliate()
+{
+	CCircuitAI* circuit = manager->GetCircuit();
+	const int frame = circuit->GetLastFrame();
+	CEnemyInfo* attacker = (retaliateTargetId >= 0) ? circuit->GetEnemyInfo(retaliateTargetId) : nullptr;
 	if (State::RETALIATE != state) {
+		if ((frame >= retaliateFrame + FRAMES_PER_SEC * 2) || !IsMustRetaliate(attacker)) {
+			return false;
+		}
 		pathQueries.clear();
-		SetTarget(nullptr);
 		groupPos = leader->GetPos(frame);
 		groupFrame = frame;
 		state = State::RETALIATE;
 	}
-	if (GetTarget() == nullptr) {
-		SetTarget(attacker);
-	}
-}
 
-void ISquadTask::UpdateRetaliate()
-{
-	const int frame = manager->GetCircuit()->GetLastFrame();
 	const bool isTimeout = (frame >= groupFrame + FRAMES_PER_SEC * 60);
-	if (!isTimeout && (frame < retaliateFrame + FRAMES_PER_SEC * 10) && IsMustRetaliate(GetTarget())) {
+	if (!isTimeout && (frame < retaliateFrame + FRAMES_PER_SEC * 10) && IsMustRetaliate(attacker)) {
+		SetTarget(attacker);
 		Attack(frame);
-		return;
+		return true;
 	}
 
 	if (isTimeout || IsNearVipTarget()
 		|| geom::is_in_range(groupPos, leader->GetPos(frame), DEFAULT_SLACK * 2))
 	{
 		StopRetaliate();
-	} else if ((GetTarget() != nullptr) || (updCount % 16 == 15)) {
+		return false;
+	}
+
+	if ((retaliateTargetId >= 0) || (updCount % 16 == 15)) {
+		retaliateTargetId = -1;
 		SetTarget(nullptr);
 		Gather(groupPos);
 	}
+	return true;
 }
 
 void ISquadTask::StopRetaliate()
 {
+	retaliateTargetId = -1;
 	if (State::RETALIATE != state) {
 		return;
 	}
-	SetTarget(nullptr);
 	Gather(groupPos);
 	state = State::ROAM;
 }
@@ -579,9 +593,7 @@ void ISquadTask::UpdateInterrupt()
 {
 	if (State::DISENGAGE == state) {
 		UpdateDisengage();
-	} else if (State::RETALIATE == state) {
-		UpdateRetaliate();
-	} else if (IsMustRegroup()) {
+	} else if ((State::RETALIATE != state) && IsMustRegroup()) {
 		Gather(groupPos);
 	}
 }

@@ -59,13 +59,13 @@ private:
 
 	bool IsNearVipTarget() const;
 	bool IsMustRetaliate(CEnemyInfo* attacker) const;
-	void Retaliate(CEnemyInfo* attacker);
-	void UpdateRetaliate();
+	void SetRetaliateTarget(CEnemyInfo* attacker);
 
 protected:
 	ISquadTask* GetMergeTask();
 	bool IsInterrupted() const { return (State::ROAM != state) && (State::ENGAGE != state); }
 	void UpdateInterrupt();
+	bool UpdateRetaliate();
 	void ActivePath(float speed = NO_SPEED_LIMIT);
 	NSMicroPather::HitFunc GetHitTest() const;
 	void Attack(const int frame);
@@ -86,6 +86,7 @@ protected:
 	int groupFrame;
 	int attackFrame;
 	int retaliateFrame;
+	ICoreUnit::Id retaliateTargetId = -1;
 
 	bool isRetaliateRole = false;
 	bool isDisengageAllowed = false;
