@@ -57,7 +57,7 @@ private:
 	void FallbackDisengage();
 	void ApplyDisengagePath(const CQueryPathSingle* query);
 
-	bool HasVipTarget() const;
+	bool IsNearVipTarget() const;
 	bool IsMustRetaliate(CEnemyInfo* attacker) const;
 	void Retaliate(CEnemyInfo* attacker);
 	void UpdateRetaliate();

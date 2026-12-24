@@ -474,10 +474,13 @@ void ISquadTask::ApplyDisengagePath(const CQueryPathSingle* query)
 	state = State::ROAM;
 }
 
-bool ISquadTask::HasVipTarget() const
+bool ISquadTask::IsNearVipTarget() const
 {
-	CEnemyInfo* enemy = (vipTargetId >= 0) ? manager->GetCircuit()->GetEnemyInfo(vipTargetId) : nullptr;
-	return (enemy != nullptr) && !enemy->IsHidden();
+	constexpr float slack = 500.f;  // the longest slack for an ENGAGE
+	CCircuitAI* circuit = manager->GetCircuit();
+	CEnemyInfo* enemy = (vipTargetId >= 0) ? circuit->GetEnemyInfo(vipTargetId) : nullptr;
+	return (enemy != nullptr) && !enemy->IsHidden()
+		&& geom::is_in_range(enemy->GetPos(), leader->GetPos(circuit->GetLastFrame()), highestRange + slack);
 }
 
 bool ISquadTask::IsMustRetaliate(CEnemyInfo* attacker) const
@@ -485,7 +488,7 @@ bool ISquadTask::IsMustRetaliate(CEnemyInfo* attacker) const
 	if (!isRetaliateRole || !isRetaliateAllowed || isDead || (leader == nullptr)
 		|| ((State::ROAM != state) && (State::RETALIATE != state))
 		|| (attacker == nullptr) || attacker->IsHidden()
-		|| HasVipTarget())
+		|| IsNearVipTarget())
 	{
 		return false;
 	}
@@ -546,7 +549,7 @@ void ISquadTask::UpdateRetaliate()
 		return;
 	}
 
-	if (isTimeout || HasVipTarget()
+	if (isTimeout || IsNearVipTarget()
 		|| geom::is_in_range(groupPos, leader->GetPos(frame), DEFAULT_SLACK * 2))
 	{
 		StopRetaliate();
