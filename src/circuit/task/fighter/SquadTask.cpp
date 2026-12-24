@@ -10,12 +10,17 @@
 #include "map/ThreatMap.h"
 #include "module/BuilderManager.h"
 #include "module/MilitaryManager.h"
+#include "setup/SetupManager.h"
 #include "terrain/TerrainManager.h"
 #include "terrain/path/PathFinder.h"
 #include "terrain/path/QueryLineMap.h"
+#include "terrain/path/QueryPathSingle.h"
+#include "terrain/path/QueryPathMulti.h"
 #include "unit/action/TravelAction.h"
 #include "CircuitAI.h"
 #include "util/Utils.h"
+
+#include "AISCommands.h"
 
 #include <cmath>
 
@@ -36,6 +41,7 @@ ISquadTask::ISquadTask(ITaskModule* mgr, FightType type, float powerMod)
 		, pPath(std::make_shared<CPathInfo>())
 		, groupFrame(0)
 		, attackFrame(-1)
+		, retaliateFrame(0)
 {
 }
 
@@ -97,6 +103,17 @@ void ISquadTask::RemoveAssignee(CCircuitUnit* unit)
 	FindLeader(units.begin(), units.end());
 }
 
+void ISquadTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
+{
+	IFighterTask::OnUnitDamaged(unit, attacker);
+
+	if (IsMustDisengage(attacker)) {
+		Disengage();
+	} else if (IsMustRetaliate(attacker)) {
+		SetRetaliateTarget(attacker);
+	}
+}
+
 void ISquadTask::Merge(ISquadTask* task)
 {
 	const std::set<CCircuitUnit*>& rookies = task->GetAssignees();
@@ -121,6 +138,15 @@ void ISquadTask::Merge(ISquadTask* task)
 	}
 
 	FindLeader(rookies.begin(), rookies.end());
+}
+
+void ISquadTask::SetTargetPos(const AIFloat3& pos)
+{
+	targetPos = pos;
+	retaliateTargetId = -1;
+	if (State::RETALIATE == state) {
+		state = State::ROAM;  // receiving a new position from the mission ends retaliations
+	}
 }
 
 const AIFloat3& ISquadTask::GetLeaderPos(int frame) const
@@ -222,7 +248,7 @@ ISquadTask* ISquadTask::CheckMergeTask()
 
 ISquadTask* ISquadTask::GetMergeTask()
 {
-	if (isMergeAllowed && (updCount % 32 == 1)) {
+	if (isMergeAllowed && (State::DISENGAGE != state) && (updCount % 32 == 1)) {
 		return IsMergeSafe() ? CheckMergeTask() : nullptr;
 	}
 	return nullptr;
@@ -336,6 +362,240 @@ bool ISquadTask::IsMustRegroup()
 
 	validUnits.clear();
 	return State::REGROUP == state;
+}
+
+void ISquadTask::Gather(const AIFloat3& pos)
+{
+	CCircuitAI* circuit = manager->GetCircuit();
+	const int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
+	for (CCircuitUnit* unit : units) {
+		unit->GetTravelAct()->StateWait();
+		if (isFightGather) {
+			TRY_UNIT(circuit, unit,
+				unit->CmdFightTo(pos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
+			)
+		} else {
+			unit->Gather(pos, frame);
+		}
+	}
+}
+
+bool ISquadTask::IsMustDisengage(CEnemyInfo* attacker) const
+{
+	if (!isDisengageAllowed || (leader == nullptr) || (State::DISENGAGE == state)) {
+		return false;
+	}
+	return (attacker == nullptr) || (attacker->GetCircuitDef() == nullptr) || !attacker->GetCircuitDef()->IsAbleToFly();
+}
+
+void ISquadTask::Disengage()
+{
+//	if (!IsQueryReady(unit)) {
+//		return;
+//	}
+
+	CCircuitAI* circuit = manager->GetCircuit();
+	const AIFloat3& startPos = leader->GetPos(circuit->GetLastFrame());
+	circuit->GetMilitaryManager()->FillSafePos(leader, urgentPositions);
+	const float pathRange = DEFAULT_SLACK * 4;
+
+	CPathFinder* pathfinder = circuit->GetPathfinder();
+	std::shared_ptr<IPathQuery> query = pathfinder->CreatePathMultiQuery(
+			leader, circuit->GetThreatMap(),
+			startPos, pathRange, urgentPositions);
+	pathQueries[leader] = query;
+
+	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
+		this->ApplyDisengageSafePos(static_cast<const CQueryPathMulti*>(query));
+	});
+}
+
+void ISquadTask::ApplyDisengageSafePos(const CQueryPathMulti* query)
+{
+	pPath = query->GetPathInfo();
+
+	if (!pPath->posPath.empty()) {
+		position = pPath->posPath.back();
+		ActivePath();
+		state = State::DISENGAGE;
+	} else {
+		position = manager->GetCircuit()->GetSetupManager()->GetBasePos();
+		Gather(position);
+	}
+}
+
+void ISquadTask::UpdateDisengage()
+{
+	if (updCount % 32 == 1) {
+		CCircuitAI* circuit = manager->GetCircuit();
+		const float maxDist = std::max<float>(lowestRange, circuit->GetPathfinder()->GetSquareSize());
+		if (geom::is_in_range(position, leader->GetPos(circuit->GetLastFrame()), maxDist)) {
+			state = State::ROAM;
+		} else if (IsQueryReady(leader)) {
+			FallbackDisengage();
+		}
+	}
+}
+
+void ISquadTask::FallbackDisengage()
+{
+	CCircuitAI* circuit = manager->GetCircuit();
+	const AIFloat3& startPos = leader->GetPos(circuit->GetLastFrame());
+
+	CPathFinder* pathfinder = circuit->GetPathfinder();
+	std::shared_ptr<IPathQuery> query = pathfinder->CreatePathSingleQuery(
+			leader, circuit->GetThreatMap(),
+			startPos, position, pathfinder->GetSquareSize());
+	pathQueries[leader] = query;
+
+	pathfinder->RunQuery(circuit->GetScheduler().get(), query, [this](const IPathQuery* query) {
+		this->ApplyDisengagePath(static_cast<const CQueryPathSingle*>(query));
+	});
+}
+
+void ISquadTask::ApplyDisengagePath(const CQueryPathSingle* query)
+{
+	pPath = query->GetPathInfo();
+
+	if (!pPath->path.empty()) {
+		if (pPath->path.size() > 2) {
+			ActivePath();
+		}
+		return;
+	}
+
+	CCircuitAI* circuit = manager->GetCircuit();
+	const int frame = circuit->GetLastFrame();
+	for (CCircuitUnit* unit : units) {
+		unit->GetTravelAct()->StateWait();
+		TRY_UNIT(circuit, unit,
+			unit->CmdMoveTo(position, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame + FRAMES_PER_SEC * 60);
+		)
+	}
+	state = State::ROAM;
+}
+
+bool ISquadTask::IsNearVipTarget() const
+{
+	constexpr float slack = 500.f;  // the longest slack for an ENGAGE
+	CCircuitAI* circuit = manager->GetCircuit();
+	CEnemyInfo* enemy = (vipTargetId >= 0) ? circuit->GetEnemyInfo(vipTargetId) : nullptr;
+	return (enemy != nullptr) && !enemy->IsHidden()
+		&& geom::is_in_range(enemy->GetPos(), leader->GetPos(circuit->GetLastFrame()), highestRange + slack);
+}
+
+bool ISquadTask::IsMustRetaliate(CEnemyInfo* attacker) const
+{
+	if (!isRetaliateRole || !isRetaliateAllowed || isDead || (leader == nullptr)
+		|| ((State::ROAM != state) && (State::RETALIATE != state))
+		|| (attacker == nullptr) || attacker->IsHidden()
+		|| IsNearVipTarget())
+	{
+		return false;
+	}
+
+	CCircuitAI* circuit = manager->GetCircuit();
+	const AIFloat3& leadPos = leader->GetPos(circuit->GetLastFrame());
+	const AIFloat3& leashPos = (State::RETALIATE == state) ? groupPos : leadPos;
+	const AIFloat3& ePos = attacker->GetPos();
+	float range = leashRange;
+	if (range < 0.f) {
+		// Calculated: 5s movement plus highest weapon range. NOTE: highestRange includes LOS distance.
+		for (CCircuitUnit* unit : units) {
+			range = std::max(range, unit->GetCircuitDef()->GetMaxRange());
+		}
+		range += lowestSpeed * 5;
+	}
+	if (!geom::is_in_range(leashPos, leadPos, range) || !geom::is_in_range(leashPos, ePos, range)) {
+		return false;
+	}
+
+	CCircuitDef* cdef = leader->GetCircuitDef();
+	CCircuitDef* edef = attacker->GetCircuitDef();
+	if (edef != nullptr) {
+		if (((edef->GetCategory() & cdef->GetNoChaseCategory()) != 0)
+			|| circuit->GetCircuitDef(edef->GetId())->IsIgnore())
+		{
+			return false;
+		}
+	}
+
+	if (!isScripted && (FightType::ATTACK == fightType)
+		&& (attackPower * powerMod <= circuit->GetThreatMap()->GetThreatAt(leader, ePos)))
+	{
+		return false;
+	}
+
+	const float heightLimit = cdef->GetMaxRange() * 0.9f;
+	return circuit->GetTerrainManager()->CanMobileReachAt(leader->GetArea(), ePos, heightLimit)
+		&& CanAttackTarget(cdef, attacker, circuit->GetMap(), heightLimit, cdef->GetTargetCategory());
+}
+
+void ISquadTask::SetRetaliateTarget(CEnemyInfo* attacker)
+{
+	const int frame = manager->GetCircuit()->GetLastFrame();
+	retaliateFrame = frame;
+	if ((State::RETALIATE != state) || (retaliateTargetId < 0)) {
+		retaliateTargetId = attacker->GetId();
+	}
+	leader->ForceUpdate(frame + THREAT_UPDATE_RATE);  // prevent skipped updates when retreat is disabled
+}
+
+// Returns true while the squad retaliates _or_ returns to its leash point.
+bool ISquadTask::UpdateRetaliate()
+{
+	CCircuitAI* circuit = manager->GetCircuit();
+	const int frame = circuit->GetLastFrame();
+	CEnemyInfo* attacker = (retaliateTargetId >= 0) ? circuit->GetEnemyInfo(retaliateTargetId) : nullptr;
+	if (State::RETALIATE != state) {
+		if ((frame >= retaliateFrame + FRAMES_PER_SEC * 2) || !IsMustRetaliate(attacker)) {
+			return false;
+		}
+		pathQueries.clear();
+		groupPos = leader->GetPos(frame);
+		groupFrame = frame;
+		state = State::RETALIATE;
+	}
+
+	const bool isTimeout = (frame >= groupFrame + FRAMES_PER_SEC * 60);
+	if (!isTimeout && (frame < retaliateFrame + FRAMES_PER_SEC * 10) && IsMustRetaliate(attacker)) {
+		SetTarget(attacker);
+		Attack(frame);
+		return true;
+	}
+
+	if (isTimeout || IsNearVipTarget()
+		|| geom::is_in_range(groupPos, leader->GetPos(frame), DEFAULT_SLACK * 2))
+	{
+		StopRetaliate();
+		return false;
+	}
+
+	if ((retaliateTargetId >= 0) || (updCount % 16 == 15)) {
+		retaliateTargetId = -1;
+		SetTarget(nullptr);
+		Gather(groupPos);
+	}
+	return true;
+}
+
+void ISquadTask::StopRetaliate()
+{
+	retaliateTargetId = -1;
+	if (State::RETALIATE != state) {
+		return;
+	}
+	Gather(groupPos);
+	state = State::ROAM;
+}
+
+void ISquadTask::UpdateInterrupt()
+{
+	if (State::DISENGAGE == state) {
+		UpdateDisengage();
+	} else if ((State::RETALIATE != state) && IsMustRegroup()) {
+		Gather(groupPos);
+	}
 }
 
 void ISquadTask::ActivePath(float speed)

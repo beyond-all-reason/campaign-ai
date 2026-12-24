@@ -26,7 +26,14 @@ public:
 	virtual void AssignTo(CCircuitUnit* unit) override;
 	virtual void RemoveAssignee(CCircuitUnit* unit) override;
 
+	virtual void OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker) override;
+
 	virtual void Merge(ISquadTask* task);
+
+	void StopRetaliate();
+
+	// Script API
+	virtual void SetTargetPos(const springai::AIFloat3& pos) override;
 
 	bool IsScripted() const { return isScripted; }
 	const std::map<float, std::set<CCircuitUnit*>>& GetRangeUnits() const { return rangeUnits; }
@@ -40,9 +47,25 @@ private:
 	bool IsMergeSafe() const;
 	ISquadTask* CheckMergeTask();
 
+	bool IsMustRegroup();
+	void Gather(const springai::AIFloat3& pos);
+
+	bool IsMustDisengage(CEnemyInfo* attacker) const;
+	void Disengage();
+	void ApplyDisengageSafePos(const CQueryPathMulti* query);
+	void UpdateDisengage();
+	void FallbackDisengage();
+	void ApplyDisengagePath(const CQueryPathSingle* query);
+
+	bool IsNearVipTarget() const;
+	bool IsMustRetaliate(CEnemyInfo* attacker) const;
+	void SetRetaliateTarget(CEnemyInfo* attacker);
+
 protected:
 	ISquadTask* GetMergeTask();
-	bool IsMustRegroup();
+	bool IsInterrupted() const { return (State::ROAM != state) && (State::ENGAGE != state); }
+	void UpdateInterrupt();
+	bool UpdateRetaliate();
 	void ActivePath(float speed = NO_SPEED_LIMIT);
 	NSMicroPather::HitFunc GetHitTest() const;
 	void Attack(const int frame);
@@ -62,6 +85,12 @@ protected:
 
 	int groupFrame;
 	int attackFrame;
+	int retaliateFrame;
+	ICoreUnit::Id retaliateTargetId = -1;
+
+	bool isRetaliateRole = false;
+	bool isDisengageAllowed = false;
+	bool isFightGather = false;
 
 #ifdef DEBUG_VIS
 public:

@@ -576,6 +576,10 @@ int CMilitaryManager::UnitIdle(CCircuitUnit* unit)
 
 int CMilitaryManager::UnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 {
+	if (updateJob == nullptr) {  // passive AI
+		return 0; //signaling: OK
+	}
+
 	auto search = damagedHandler.find(unit->GetCircuitDef()->GetId());
 	if (search != damagedHandler.end()) {
 		search->second(unit, attacker);
@@ -1633,7 +1637,18 @@ void CMilitaryManager::SetUpdateEnabled(bool isEnabled)
 {
 	isUpdateStarted = true;
 
-	isEnabled ? EnableUpdate(1, 1) : DisableUpdate();
+	if (isEnabled) {
+		EnableUpdate(1, 1);
+		return;
+	}
+
+	DisableUpdate();
+	const std::array<IFighterTask::FightType, 2> types = {IFighterTask::FightType::ATTACK, IFighterTask::FightType::DEFEND};
+	for (IFighterTask::FightType type : types) {
+		for (IFighterTask* task : GetTasks(type)) {
+			static_cast<ISquadTask*>(task)->StopRetaliate();
+		}
+	}
 }
 
 void CMilitaryManager::SetWatchdogEnabled(bool isEnabled)

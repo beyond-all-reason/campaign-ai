@@ -33,6 +33,8 @@ using namespace terrain;
 CAntiHeavyTask::CAntiHeavyTask(ITaskModule* mgr, float powerMod)
 		: ISquadTask(mgr, FightType::AH, powerMod)
 {
+	isFightGather = true;
+
 	CCircuitAI* circuit = manager->GetCircuit();
 	float x = rand() % circuit->GetTerrainManager()->GetTerrainWidth();
 	float z = rand() % circuit->GetTerrainManager()->GetTerrainHeight();
@@ -107,7 +109,7 @@ void CAntiHeavyTask::RemoveAssignee(CCircuitUnit* unit)
 
 void CAntiHeavyTask::Start(CCircuitUnit* unit)
 {
-	if ((State::REGROUP == state) || (State::ENGAGE == state)) {
+	if (IsInterrupted() || (State::ENGAGE == state)) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
@@ -141,21 +143,11 @@ void CAntiHeavyTask::Update()
 	}
 
 	/*
-	 * Regroup if required
+	 * Interrupt if required
 	 */
-	bool wasRegroup = (State::REGROUP == state);
-	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				TRY_UNIT(circuit, unit,
-					unit->CmdFightTo(groupPos, UNIT_COMMAND_OPTION_RIGHT_MOUSE_KEY, frame);
-				)
-			}
-		}
+	const bool wasInterrupted = IsInterrupted();
+	UpdateInterrupt();
+	if (IsInterrupted()) {
 		return;
 	}
 
@@ -167,7 +159,7 @@ void CAntiHeavyTask::Update()
 			isExecute |= unit->IsForceUpdate(frame);
 		}
 		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
+			if (wasInterrupted && !pPath->posPath.empty()) {
 				ActivePath();
 			}
 			return;

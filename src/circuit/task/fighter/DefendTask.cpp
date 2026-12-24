@@ -40,6 +40,7 @@ CDefendTask::CDefendTask(ITaskModule* mgr, const AIFloat3& position,
 {
 	this->position = position;
 	isRegroupAllowed = false;
+	isRetaliateRole = true;
 }
 
 CDefendTask::~CDefendTask()
@@ -131,19 +132,11 @@ void CDefendTask::Update()
 	}
 
 	/*
-	 * Regroup if required
+	 * Interrupt if required
 	 */
-	bool wasRegroup = (State::REGROUP == state);
-	bool mustRegroup = IsMustRegroup();
-	if (State::REGROUP == state) {
-		if (mustRegroup) {
-			CCircuitAI* circuit = manager->GetCircuit();
-			int frame = circuit->GetLastFrame() + FRAMES_PER_SEC * 60;
-			for (CCircuitUnit* unit : units) {
-				unit->GetTravelAct()->StateWait();
-				unit->Gather(groupPos, frame);
-			}
-		}
+	const bool wasInterrupted = IsInterrupted();
+	UpdateInterrupt();
+	if (IsInterrupted() && (State::RETALIATE != state)) {
 		return;
 	}
 
@@ -155,7 +148,10 @@ void CDefendTask::Update()
 			isExecute |= unit->IsForceUpdate(frame);
 		}
 		if (!isExecute) {
-			if (wasRegroup && !pPath->posPath.empty()) {
+			if ((State::RETALIATE == state) && UpdateRetaliate()) {
+				return;
+			}
+			if (wasInterrupted && !pPath->posPath.empty()) {
 				ActivePath(lowestSpeed);
 			}
 			return;
@@ -173,7 +169,9 @@ void CDefendTask::Update()
 	const bool isTargetsFound = isScripted ? FindTargetVIP() : FindTarget();
 
 	const AIFloat3& startPos = leader->GetPos(frame);
-	state = State::ROAM;
+	if (State::RETALIATE != state) {
+		state = State::ROAM;
+	}
 	if ((GetTarget() != nullptr) || isTargetsFound) {
 		const float slack = (circuit->GetInflMap()->GetAllyDefendInflAt(foundPos) > INFL_EPS) ? 500.f : 300.f;
 		if (geom::is_in_range(foundPos, startPos, highestRange + slack)) {
@@ -181,6 +179,10 @@ void CDefendTask::Update()
 			Attack(frame);
 			return;
 		}
+	}
+
+	if (UpdateRetaliate()) {
+		return;
 	}
 
 	if (!IsQueryReady(leader)) {
@@ -219,7 +221,7 @@ void CDefendTask::OnTravelEnd(CCircuitUnit* unit)
 
 void CDefendTask::SetTargetPos(const AIFloat3& pos)
 {
-	targetPos = pos;
+	ISquadTask::SetTargetPos(pos);
 	position = pos;
 }
 
