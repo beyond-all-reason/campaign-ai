@@ -519,6 +519,12 @@ bool ISquadTask::IsMustRetaliate(CEnemyInfo* attacker) const
 		}
 	}
 
+	if (!isScripted && (FightType::ATTACK == fightType)
+		&& (attackPower * powerMod <= circuit->GetThreatMap()->GetThreatAt(leader, ePos)))
+	{
+		return false;
+	}
+
 	const float heightLimit = cdef->GetMaxRange() * 0.9f;
 	return circuit->GetTerrainManager()->CanMobileReachAt(leader->GetArea(), ePos, heightLimit)
 		&& CanAttackTarget(cdef, attacker, circuit->GetMap(), heightLimit, cdef->GetTargetCategory());
