@@ -30,6 +30,8 @@ public:
 
 	virtual void Merge(ISquadTask* task);
 
+	void StopRetaliate();
+
 	// Script API
 	virtual void SetTargetPos(const springai::AIFloat3& pos) override;
 

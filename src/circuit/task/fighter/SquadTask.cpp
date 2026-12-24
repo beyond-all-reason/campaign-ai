@@ -546,15 +546,24 @@ void ISquadTask::UpdateRetaliate()
 		return;
 	}
 
-	const bool isEnded = isTimeout || HasVipTarget()
-		|| geom::is_in_range(groupPos, leader->GetPos(frame), DEFAULT_SLACK * 2);
-	if (isEnded || (GetTarget() != nullptr) || (updCount % 16 == 15)) {
+	if (isTimeout || HasVipTarget()
+		|| geom::is_in_range(groupPos, leader->GetPos(frame), DEFAULT_SLACK * 2))
+	{
+		StopRetaliate();
+	} else if ((GetTarget() != nullptr) || (updCount % 16 == 15)) {
 		SetTarget(nullptr);
 		Gather(groupPos);
 	}
-	if (isEnded) {
-		state = State::ROAM;
+}
+
+void ISquadTask::StopRetaliate()
+{
+	if (State::RETALIATE != state) {
+		return;
 	}
+	SetTarget(nullptr);
+	Gather(groupPos);
+	state = State::ROAM;
 }
 
 void ISquadTask::UpdateInterrupt()
