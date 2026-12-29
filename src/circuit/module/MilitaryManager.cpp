@@ -1882,7 +1882,8 @@ IUnitTask* CMilitaryManager::DefaultMakeTask(CCircuitUnit* unit)
 	IFighterTask* task = nullptr;
 	CCircuitDef* cdef = unit->GetCircuitDef();
 	if (cdef->IsRoleSupport()) {
-		if (/*cdef->IsAttacker() && */(GetUnscriptedTaskCount(IFighterTask::FightType::ATTACK) == 0)
+		if (/*cdef->IsAttacker() && */IsFightTypeEnabled(IFighterTask::FightType::ATTACK)
+			&& (GetUnscriptedTaskCount(IFighterTask::FightType::ATTACK) == 0)
 			&& (GetUnscriptedTaskCount(IFighterTask::FightType::DEFEND) == 0))
 		{
 			task = Enqueue(TaskF::Defend(IFighterTask::FightType::SUPPORT, minAttackers, IFighterTask::FightType::ATTACK));
