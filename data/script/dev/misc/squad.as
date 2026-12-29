@@ -41,8 +41,8 @@ enum ESquadState {
 	DELAYED,    // waits to regather
 }
 
-enum ESlotState {
-	NOT_RECRUITED,
+enum ERecruitState {
+	NEEDED,
 	RECRUITING,  // has a CRecruitTask, maybe no factory yet
 	BUILT,       // not assigned yet
 	ASSIGNED,
@@ -227,62 +227,62 @@ class Request {
 	}
 
 	void ClearForRepeat() {
-		for (uint i = 0; i < slots.length(); ++i) {
-			slots[i].state = ESlotState::NOT_RECRUITED;
-			slots[i].AbortRecruitTask();
+		for (uint i = 0; i < recruits.length(); ++i) {
+			recruits[i].state = ERecruitState::NEEDED;
+			recruits[i].AbortRecruitTask();
 		}
 	}
 
 	// A unit in production is built to the end, but does not join the squad
 	void ClearForFinish() {
-		for (uint i = 0; i < slots.length(); ++i) {
-			if (slots[i].state == ESlotState::ASSIGNED)
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state == ERecruitState::ASSIGNED)
 				continue;
-			slots[i].state = ESlotState::REMOVED;
-			slots[i].AbortUnstartedRecruitTask();
+			recruits[i].state = ERecruitState::REMOVED;
+			recruits[i].AbortUnstartedRecruitTask();
 		}
 	}
 
 	void ClearForCompose() {
 		ClearForRepeat();
-		slots.resize(0);
+		recruits.resize(0);
 	}
 
 	void ClearForNewTask() {
-		for (uint i = 0; i < slots.length(); ++i) {
-			if (slots[i].state == ESlotState::ASSIGNED)
-				slots[i].state = ESlotState::BUILT;
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state == ERecruitState::ASSIGNED)
+				recruits[i].state = ERecruitState::BUILT;
 		}
 	}
 
 	bool IsGathering() const {
-		for (uint i = 0; i < slots.length(); ++i) {
-			if (slots[i].state != ESlotState::ASSIGNED && slots[i].state != ESlotState::REMOVED)
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state != ERecruitState::ASSIGNED && recruits[i].state != ERecruitState::REMOVED)
 				return true;
 		}
 		return false;
 	}
 
-	Slot@ GetNextSlot(ESlotState state, Id defId) {
-		for (uint i = 0; i < slots.length(); ++i) {
-			if (slots[i].state == state && slots[i].defId == defId)
-				return slots[i];
+	Recruit@ GetNextRecruit(ERecruitState state, Id defId) {
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state == state && recruits[i].defId == defId)
+				return recruits[i];
 		}
 		return null;
 	}
 
-	Slot@ GetSlotByUnitId(ESlotState state, Id unitId) {
-		for (uint i = 0; i < slots.length(); ++i) {
-			if (slots[i].state == state && slots[i].unitId == unitId)
-				return slots[i];
+	Recruit@ GetRecruitByUnitId(ERecruitState state, Id unitId) {
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state == state && recruits[i].unitId == unitId)
+				return recruits[i];
 		}
 		return null;
 	}
 
-	Slot@ GetSlotByRecruitTaskId(Id recruitTaskId) {
-		for (uint i = 0; i < slots.length(); ++i) {
-			if (slots[i].recruitTaskId == recruitTaskId)
-				return slots[i];
+	Recruit@ GetRecruitByTaskId(Id recruitTaskId) {
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].recruitTaskId == recruitTaskId)
+				return recruits[i];
 		}
 		return null;
 	}
@@ -305,7 +305,7 @@ class Request {
 
 	Id squadId;
 
-	array<Slot@> slots;  // one for each unit of the composition
+	array<Recruit@> recruits;  // one for each unit of the composition
 	AIFloat3 pos;
 	Id vipTargetId = -1;
 	float gatherRange = 64.f;  // Request assemble range
@@ -320,13 +320,13 @@ class Request {
 }
 
 
-class Slot {
-	Slot(Id p_defId) {
+class Recruit {
+	Recruit(Id p_defId) {
 		defId = p_defId;
 	}
 
 	void Assign(Id paramUnitID) {
-		state = ESlotState::ASSIGNED;
+		state = ERecruitState::ASSIGNED;
 		unitId = paramUnitID;
 		AbortUnstartedRecruitTask();
 	}
@@ -353,7 +353,7 @@ class Slot {
 	}
 
 	Id defId;
-	ESlotState state = ESlotState::NOT_RECRUITED;
+	ERecruitState state = ERecruitState::NEEDED;
 	Id recruitTaskId = -1;
 	Id unitId = -1;
 }
@@ -448,49 +448,49 @@ class Manager {
 	}
 
 	// Check for an existing unit. Place build-order if not found.
-	private void PlaceOrder(Squad@ squad, Slot@ slot, bool isFactoryRequired) {
+	private void PlaceOrder(Squad@ squad, Recruit@ recruit, bool isFactoryRequired) {
 		Request@ req = squad.req;
-		CCircuitDef@ cdef = ai.GetCircuitDef(slot.defId);
+		CCircuitDef@ cdef = ai.GetCircuitDef(recruit.defId);
 		CCircuitUnit@ freeUnit = ai.GetUnitInRange(req.pos, req.gatherRange,
 				cdef.id, Task::Type::FIGHTER, TASK_NO_TAG);
 		if (freeUnit !is null) {
 			UpdateSquadTask(squad);
-			slot.Assign(freeUnit.id);
+			recruit.Assign(freeUnit.id);
 			aiMilitaryMgr.AssignTask(freeUnit, squad.task);
 			return;
 		}
 
 		if (isFactoryRequired && !(cdef.IsAvailable(ai.frame) && HasFactoryInRange(req, cdef))) {
-			slot.state = ESlotState::REMOVED;
+			recruit.state = ERecruitState::REMOVED;
 			return;
 		}
 
 		IUnitTask@ task = aiFactoryMgr.Enqueue(TaskS::Recruit(Task::RecruitType::FIREPOWER, Task::Priority::NORMAL,
 				cdef, req.pos, req.gatherRange));
 		cast<CRecruitTask>(task).isSingleBuilder = true;
-		slot.state = ESlotState::RECRUITING;
-		slot.recruitTaskId = task.id;
+		recruit.state = ERecruitState::RECRUITING;
+		recruit.recruitTaskId = task.id;
 	}
 
 	private void PlaceOrders(Squad@ squad, bool isFactoryRequired) {
-		array<Slot@>@ slots = squad.req.slots;
-		for (uint i = 0; i < slots.length(); ++i) {
-			if (slots[i].state == ESlotState::NOT_RECRUITED)
-				PlaceOrder(squad, slots[i], isFactoryRequired);
+		array<Recruit@>@ recruits = squad.req.recruits;
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state == ERecruitState::NEEDED)
+				PlaceOrder(squad, recruits[i], isFactoryRequired);
 		}
 	}
 
 	// Every decision about a gathering squad: what to order, when it is finished, when it can't gather at all
 	private void UpdateGathering(Squad@ squad, bool isFactoryRequired) {
-		array<Slot@>@ slots = squad.req.slots;
-		for (uint i = 0; i < slots.length(); ++i) {
-			if (slots[i].state != ESlotState::BUILT)
+		array<Recruit@>@ recruits = squad.req.recruits;
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state != ERecruitState::BUILT)
 				continue;
-			CCircuitUnit@ unit = ai.GetTeamUnit(slots[i].unitId);
+			CCircuitUnit@ unit = ai.GetTeamUnit(recruits[i].unitId);
 			if (unit is null)
-				slots[i].state = ESlotState::NOT_RECRUITED;
+				recruits[i].state = ERecruitState::NEEDED;
 			else if (unit.task.GetType() == Task::Type::EXTERNAL)  // the AI does not control the unit
-				slots[i].state = ESlotState::REMOVED;
+				recruits[i].state = ERecruitState::REMOVED;
 		}
 		PlaceOrders(squad, isFactoryRequired);
 
@@ -498,7 +498,7 @@ class Manager {
 			return;
 		if (squad.task !is null)
 			FinishSquad(squad);
-		else if (!slots.isEmpty())
+		else if (!recruits.isEmpty())
 			DisbandSquad(squad);
 	}
 
@@ -531,16 +531,16 @@ class Manager {
 				continue;
 			int amount = parseInt(kv[1]);
 			for (int j = 0; j < amount; ++j)
-				req.slots.insertLast(Slot(cdef.id));
+				req.recruits.insertLast(Recruit(cdef.id));
 		}
 		// NOTE: SQUAD_REQUEST_COMPOSE is a standalone message and can arrive multiple times at any time.
 		//       The squad keeps its units, only the missing ones are ordered.
 		if (selSquad.task !is null) {
 			array<CCircuitUnit@>@ units = selSquad.task.GetUnits();
 			for (uint i = 0; i < units.length(); ++i) {
-				Slot@ slot = req.GetNextSlot(ESlotState::NOT_RECRUITED, units[i].circuitDef.id);
-				if (slot !is null)
-					slot.Assign(units[i].id);
+				Recruit@ recruit = req.GetNextRecruit(ERecruitState::NEEDED, units[i].circuitDef.id);
+				if (recruit !is null)
+					recruit.Assign(units[i].id);
 			}
 			EndRetreat(selSquad);
 		}
@@ -554,9 +554,9 @@ class Manager {
 	private Request@ GetRequestToAssign(CCircuitUnit@ unit) {
 		// NOTE: Actual assignment takes place in C++ after return from AiMakeTask
 		for (uint i = 0; i < requests.length(); ++i) {
-			Slot@ slot = requests[i].GetSlotByUnitId(ESlotState::BUILT, unit.id);
-			if (slot !is null) {
-				slot.Assign(unit.id);
+			Recruit@ recruit = requests[i].GetRecruitByUnitId(ERecruitState::BUILT, unit.id);
+			if (recruit !is null) {
+				recruit.Assign(unit.id);
 				return requests[i];
 			}
 		}
@@ -567,9 +567,9 @@ class Manager {
 			Request@ req = requests[i];
 			if (!unitPos.IsInRange(req.pos, req.gatherRange))
 				continue;
-			Slot@ slot = req.GetNextSlot(ESlotState::RECRUITING, defId);
-			if (slot !is null) {
-				slot.Assign(unit.id);
+			Recruit@ recruit = req.GetNextRecruit(ERecruitState::RECRUITING, defId);
+			if (recruit !is null) {
+				recruit.Assign(unit.id);
 				return req;
 			}
 		}
@@ -775,13 +775,13 @@ class Manager {
 	// Invoked by Factory::AiTaskRemoved done=false
 	void BuildOrderCanceled(IUnitTask@ task) {
 		for (uint i = 0; i < requests.length(); ++i) {
-			Slot@ slot = requests[i].GetSlotByRecruitTaskId(task.id);
-			if (slot is null)
+			Recruit@ recruit = requests[i].GetRecruitByTaskId(task.id);
+			if (recruit is null)
 				continue;
 
 			// NOTE: A destroyed factory is still registered here, so the next Update decides; Not invoked on exit.
-			slot.recruitTaskId = -1;
-			slot.state = ESlotState::NOT_RECRUITED;
+			recruit.recruitTaskId = -1;
+			recruit.state = ERecruitState::NEEDED;
 			return;
 		}
 	}
@@ -789,14 +789,14 @@ class Manager {
 	// Invoked by Factory::AiTaskRemoved done=true
 	void BuildOrderFinished(IUnitTask@ task) {
 		for (uint i = 0; i < requests.length(); ++i) {
-			Slot@ slot = requests[i].GetSlotByRecruitTaskId(task.id);
-			if (slot is null)
+			Recruit@ recruit = requests[i].GetRecruitByTaskId(task.id);
+			if (recruit is null)
 				continue;
 
-			slot.recruitTaskId = -1;
+			recruit.recruitTaskId = -1;
 			CCircuitUnit@ unit = cast<IBuilderTask>(task).target;
-			slot.state = (unit is null) ? ESlotState::NOT_RECRUITED : ESlotState::BUILT;
-			slot.unitId = (unit is null) ? -1 : unit.id;
+			recruit.state = (unit is null) ? ERecruitState::NEEDED : ERecruitState::BUILT;
+			recruit.unitId = (unit is null) ? -1 : unit.id;
 			return;
 		}
 	}
@@ -840,9 +840,9 @@ class Manager {
 			return false;
 
 		// NOTE: Alternative is to create build-task
-		Slot@ slot = squad.req.GetSlotByUnitId(ESlotState::ASSIGNED, unit.id);
-		if (slot !is null)
-			slot.state = ESlotState::REMOVED;
+		Recruit@ recruit = squad.req.GetRecruitByUnitId(ERecruitState::ASSIGNED, unit.id);
+		if (recruit !is null)
+			recruit.state = ERecruitState::REMOVED;
 		return true;
 	}
 
@@ -878,9 +878,9 @@ class Manager {
 			if (unit is null || IsIgnoreBuilder(unit.circuitDef, req.squadId))
 				continue;
 
-			Slot slot(unit.circuitDef.id);
-			slot.Assign(unitId);
-			req.slots.insertLast(slot);
+			Recruit recruit(unit.circuitDef.id);
+			recruit.Assign(unitId);
+			req.recruits.insertLast(recruit);
 
 			UpdateSquadTask(selSquad);
 			if (isFirstPass) {
