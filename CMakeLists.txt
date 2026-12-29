@@ -30,14 +30,14 @@ endif()
 # add it explicitly. macOS/Mach-O needs the xcode variant (underscore-mangled
 # symbols) regardless of compiler, Linux and other ELF targets the gcc variant;
 # the generic glob handles the .cpp half.
-if (CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+if (IS_ARM64_BUILD AND NOT WIN32)
+	enable_language(ASM)
 	if (APPLE)
-		enable_language(ASM)
-		set(additionalSources  ${additionalSources} ${CMAKE_CURRENT_SOURCE_DIR}/src/lib/angelscript/source/as_callfunc_arm64_xcode.S)
-	elseif (UNIX)
-		enable_language(ASM)
-		set(additionalSources  ${additionalSources} ${CMAKE_CURRENT_SOURCE_DIR}/src/lib/angelscript/source/as_callfunc_arm64_gcc.S)
+		set(arm64AssemblySource as_callfunc_arm64_xcode.S)
+	else ()
+		set(arm64AssemblySource as_callfunc_arm64_gcc.S)
 	endif ()
+	set(additionalSources  ${additionalSources} ${CMAKE_CURRENT_SOURCE_DIR}/src/lib/angelscript/source/${arm64AssemblySource})
 endif ()
 
 set(additionalLibraries    ${Cpp_AIWRAPPER_TARGET} CUtils)  # can't use Tracy::TracyClient in dll, requires -fPIC
