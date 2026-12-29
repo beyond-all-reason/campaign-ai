@@ -199,11 +199,13 @@ class Squad {
 	}
 
 	void SetIsRetaliateAllowed(bool value) {
+		req.isRetaliateAllowed = value;
 		if (task.GetType() == Task::Type::FIGHTER && !mgr.IsRetreating(this))
 			cast<IFighterTask>(task).isRetaliateAllowed = value;
 	}
 
 	void SetLeashRange(float range) {
+		req.leashRange = range;
 		if (task.GetType() == Task::Type::FIGHTER)
 			cast<IFighterTask>(task).leashRange = range;
 	}
