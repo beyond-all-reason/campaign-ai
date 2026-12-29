@@ -363,7 +363,7 @@ void CFactoryManager::ReadConfig()
 			circuit->LOG("CONFIG %s: %s has unknown main role '%s'", cfgName.c_str(), defName.c_str(), mainName.c_str());
 			continue;
 		}
-		cdef->SetMainRole(it->second.type);
+		cdef->SetMainRole(it->second.type, circuit->GetBindedRole(it->second.type));
 		cdef->AddRole(it->second.type, circuit->GetBindedRole(it->second.type));
 		roleDefs[it->second.type].insert(cdef->GetId());
 
