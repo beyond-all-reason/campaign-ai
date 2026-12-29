@@ -520,7 +520,7 @@ bool ISquadTask::IsMustRetaliate(CEnemyInfo* attacker) const
 		}
 	}
 
-	if (!isScripted && (FightType::ATTACK == fightType)
+	if ((FightType::ATTACK == fightType)
 		&& (attackPower * powerMod <= circuit->GetThreatMap()->GetThreatAt(leader, ePos)))
 	{
 		return false;
