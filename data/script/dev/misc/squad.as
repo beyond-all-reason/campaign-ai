@@ -36,7 +36,20 @@ enum ESquadPath {
 }
 
 // Local enums
-enum ESquadState {CREATED, FINISHED}
+enum ESquadState {
+	CREATED,    // no composition or units yet
+	GATHERING,
+	FINISHED,
+	DELAYED,    // waits to regather
+}
+
+enum ERecruitState {
+	NEEDED,
+	RECRUITING,  // has a CRecruitTask, maybe no factory yet
+	BUILT,       // not assigned yet
+	ASSIGNED,
+	REMOVED,     // doesn't count toward the squad
+}
 
 const int TASK_NO_TAG = 0;
 const int TASK_SQUAD_TAG = 42;
@@ -218,7 +231,7 @@ class Squad {
 	array<string> deferredRoute;  // patrol waypoints
 	bool deferredIsLoop = true;
 
-	int repeatFrame = -1;  // -1 unless the squad waits to regather
+	int repeatFrame = -1;  // when a DELAYED squad regathers
 }
 
 
@@ -229,28 +242,64 @@ class Request {
 	}
 
 	void ClearForRepeat() {
-		unitNum = 0;
-		for (auto it = recruitTasks.begin(); it++;) {
-			mgr.ClearBuildTaskToReq(it.current());
-			aiFactoryMgr.GetTaskById(it.current()).Abort();
+		for (uint i = 0; i < recruits.length(); ++i) {
+			recruits[i].state = ERecruitState::NEEDED;
+			recruits[i].AbortRecruitTask();
 		}
-		recruitTasks.clear();
 	}
 
 	// A unit in production is built to the end, but does not join the squad
 	void ClearForFinish() {
-		for (auto it = recruitTasks.begin(); it++;) {
-			mgr.ClearBuildTaskToReq(it.current());
-			IUnitTask@ task = aiFactoryMgr.GetTaskById(it.current());
-			if (cast<IBuilderTask>(task).target is null)
-				task.Abort();
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state == ERecruitState::ASSIGNED)
+				continue;
+			recruits[i].state = ERecruitState::REMOVED;
+			recruits[i].AbortUnstartedRecruitTask();
 		}
-		recruitTasks.clear();
 	}
 
 	void ClearForCompose() {
 		ClearForRepeat();
-		unitDefs.clear();
+		recruits.resize(0);
+	}
+
+	void ClearForNewTask() {
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state == ERecruitState::ASSIGNED)
+				recruits[i].state = ERecruitState::BUILT;
+		}
+	}
+
+	bool IsGathering() const {
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state != ERecruitState::ASSIGNED && recruits[i].state != ERecruitState::REMOVED)
+				return true;
+		}
+		return false;
+	}
+
+	Recruit@ GetNextRecruit(ERecruitState state, Id defId) {
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state == state && recruits[i].defId == defId)
+				return recruits[i];
+		}
+		return null;
+	}
+
+	Recruit@ GetRecruitByUnitId(ERecruitState state, Id unitId) {
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state == state && recruits[i].unitId == unitId)
+				return recruits[i];
+		}
+		return null;
+	}
+
+	Recruit@ GetRecruitByTaskId(Id recruitTaskId) {
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].recruitTaskId == recruitTaskId)
+				return recruits[i];
+		}
+		return null;
 	}
 
 	IUnitTask@ InitialTask() {
@@ -273,8 +322,7 @@ class Request {
 
 	Id squadId;
 
-	map<Id, Amount@> unitDefs;  // UnitDefId: amount
-	set<Id> recruitTasks;  // CRecruitTask.id for cleanup
+	array<Recruit@> recruits;  // one for each unit of the composition
 	AIFloat3 pos;
 	Id vipTargetId = -1;
 	float gatherRange = 64.f;  // Request assemble range
@@ -285,25 +333,48 @@ class Request {
 	bool isRetaliateAllowed = false;
 	float leashRange = -1.f;  // -1: default calculated
 
-	int unitNum = 0;
 	bool isRepeat = false;  // re-create on squad killed
 	int repeatDelay = 0;
 	int repeatDelayVariance = 0;
 }
 
 
-class Amount {
-	Amount(int n) {
-		amount = n;
+class Recruit {
+	Recruit(Id p_defId) {
+		defId = p_defId;
 	}
 
-	Amount(int n, int c) {
-		amount = n;
-		assignedCount = c;
+	void Assign(Id paramUnitID) {
+		state = ERecruitState::ASSIGNED;
+		unitId = paramUnitID;
+		AbortUnstartedRecruitTask();
 	}
 
-	int amount;
-	int assignedCount = 0;
+	private IUnitTask@ ReleaseRecruitTask() {
+		if (recruitTaskId == -1)
+			return null;
+
+		IUnitTask@ task = aiFactoryMgr.GetTaskById(recruitTaskId);
+		recruitTaskId = -1;  // BuildOrderCanceled ignores the task from here on
+		return task;
+	}
+
+	void AbortRecruitTask() {
+		IUnitTask@ task = ReleaseRecruitTask();
+		if (task !is null)
+			task.Abort();
+	}
+
+	void AbortUnstartedRecruitTask() {
+		IUnitTask@ task = ReleaseRecruitTask();
+		if (task !is null && cast<IBuilderTask>(task).target is null)
+			task.Abort();
+	}
+
+	Id defId;
+	ERecruitState state = ERecruitState::NEEDED;
+	Id recruitTaskId = -1;
+	Id unitId = -1;
 }
 
 
@@ -388,29 +459,72 @@ class Manager {
 		}
 	}
 
-	// Check for existing units. Place build-order if not enough found.
-	private void PlaceOrder(Squad@ squad, CCircuitDef@ cdef, Amount@ am) {
-		Request@ req = squad.req;
-		int missing = am.amount - am.assignedCount;
-		req.unitNum += missing;
-
-		Task::Priority priority = Task::Priority::NORMAL;
-		Task::RecruitType recruit = Task::RecruitType::FIREPOWER;
-		for (int j = 0; j < missing; ++j) {
-			CCircuitUnit@ freeUnit = ai.GetUnitInRange(req.pos, req.gatherRange,
-					cdef.id, Task::Type::FIGHTER, TASK_NO_TAG);
-			if (freeUnit !is null) {
-				UpdateSquadTask(squad);
-				aiMilitaryMgr.AssignTask(freeUnit, squad.task);
-				am.assignedCount++;
-				continue;
+	private bool HasFactoryInRange(const Request@ req, const CCircuitDef@ cdef) {
+		array<CCircuitUnit@>@ structures = ai.GetUnits(false);
+		for (uint i = 0; i < structures.length(); ++i) {
+			if (structures[i].circuitDef.CanBuild(cdef.id)
+				&& structures[i].task.GetType() != Task::Type::EXTERNAL  // does not act on a new build order
+				&& structures[i].GetPos(ai.frame).IsInRange(req.pos, req.gatherRange))
+			{
+				return true;
 			}
-
-			IUnitTask@ task = aiFactoryMgr.Enqueue(TaskS::Recruit(recruit, priority, cdef, req.pos, req.gatherRange));
-			cast<CRecruitTask>(task).isSingleBuilder = true;
-			@buildTaskToReq[task.id] = req;
-			req.recruitTasks.insert(task.id);
 		}
+		return false;
+	}
+
+	// Check for an existing unit. Place build-order if not found.
+	private void PlaceOrder(Squad@ squad, Recruit@ recruit, bool isFactoryRequired) {
+		Request@ req = squad.req;
+		CCircuitDef@ cdef = ai.GetCircuitDef(recruit.defId);
+		CCircuitUnit@ freeUnit = ai.GetUnitInRange(req.pos, req.gatherRange,
+				cdef.id, Task::Type::FIGHTER, TASK_NO_TAG);
+		if (freeUnit !is null) {
+			UpdateSquadTask(squad);
+			recruit.Assign(freeUnit.id);
+			aiMilitaryMgr.AssignTask(freeUnit, squad.task);
+			return;
+		}
+
+		if (isFactoryRequired && !(cdef.IsAvailable(ai.frame) && HasFactoryInRange(req, cdef))) {
+			recruit.state = ERecruitState::REMOVED;
+			return;
+		}
+
+		IUnitTask@ task = aiFactoryMgr.Enqueue(TaskS::Recruit(Task::RecruitType::FIREPOWER, Task::Priority::NORMAL,
+				cdef, req.pos, req.gatherRange));
+		cast<CRecruitTask>(task).isSingleBuilder = true;
+		recruit.state = ERecruitState::RECRUITING;
+		recruit.recruitTaskId = task.id;
+	}
+
+	private void PlaceOrders(Squad@ squad, bool isFactoryRequired) {
+		array<Recruit@>@ recruits = squad.req.recruits;
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state == ERecruitState::NEEDED)
+				PlaceOrder(squad, recruits[i], isFactoryRequired);
+		}
+	}
+
+	// Every decision about a gathering squad: what to order, when it is finished, when it can't gather at all
+	private void UpdateGathering(Squad@ squad, bool isFactoryRequired) {
+		array<Recruit@>@ recruits = squad.req.recruits;
+		for (uint i = 0; i < recruits.length(); ++i) {
+			if (recruits[i].state != ERecruitState::BUILT)
+				continue;
+			CCircuitUnit@ unit = ai.GetTeamUnit(recruits[i].unitId);
+			if (unit is null)
+				recruits[i].state = ERecruitState::NEEDED;
+			else if (unit.task.GetType() == Task::Type::EXTERNAL)  // the AI does not control the unit
+				recruits[i].state = ERecruitState::REMOVED;
+		}
+		PlaceOrders(squad, isFactoryRequired);
+
+		if (squad.req.IsGathering())
+			return;
+		if (squad.task !is null)
+			FinishSquad(squad);
+		else if (!recruits.isEmpty())
+			DisbandSquad(squad);
 	}
 
 	private bool IsIgnoreBuilder(const CCircuitDef@ cdef, Id squadId) {
@@ -428,7 +542,7 @@ class Manager {
 			return false;
 
 		Request@ req = selSquad.req;
-		if (pendingSquads.contains(selSquad.id)) {
+		if (selSquad.state == ESquadState::CREATED) {
 			pendingSquads.erase(selSquad.id);
 			requests.insertLast(req);
 			squads.insert(selSquad.id, selSquad);
@@ -440,44 +554,47 @@ class Manager {
 			CCircuitDef@ cdef = ai.GetCircuitDef(parseInt(kv[0]));
 			if (cdef is null || IsIgnoreBuilder(cdef, req.squadId))
 				continue;
-			req.unitDefs.insert(cdef.id, Amount(parseInt(kv[1])));
+			int amount = parseInt(kv[1]);
+			for (int j = 0; j < amount; ++j)
+				req.recruits.insertLast(Recruit(cdef.id));
 		}
 		// NOTE: SQUAD_REQUEST_COMPOSE is a standalone message and can arrive multiple times at any time.
 		//       The squad keeps its units, only the missing ones are ordered.
 		if (selSquad.task !is null) {
 			array<CCircuitUnit@>@ units = selSquad.task.GetUnits();
 			for (uint i = 0; i < units.length(); ++i) {
-				bool success;
-				Amount@ am = req.unitDefs.find(units[i].circuitDef.id, success);
-				if (success && am.assignedCount < am.amount)
-					am.assignedCount++;
+				Recruit@ recruit = req.GetNextRecruit(ERecruitState::NEEDED, units[i].circuitDef.id);
+				if (recruit !is null)
+					recruit.Assign(units[i].id);
 			}
-			req.unitNum = selSquad.task.GetUnitCount();
-		}
-		for (auto it = req.unitDefs.begin(); it++;)
-			PlaceOrder(selSquad, ai.GetCircuitDef(it.current_key()), it.current_value());
-		if (selSquad.task !is null) {  // PlaceOrder could add existing unit and a task
 			EndRetreat(selSquad);
-			selSquad.state = ESquadState::CREATED;  // finishes again once it has the units
-			CheckSquadFinished(selSquad, selSquad.task.GetUnitCount());
+		}
+		if (selSquad.state != ESquadState::DELAYED) {  // RegatherSquad places the build-orders of a squad that waits
+			selSquad.state = ESquadState::GATHERING;  // finishes again once it has the units
+			UpdateGathering(selSquad, false);
 		}
 		return true;
 	}
 
 	private Request@ GetRequestToAssign(CCircuitUnit@ unit) {
+		// NOTE: Actual assignment takes place in C++ after return from AiMakeTask
+		for (uint i = 0; i < requests.length(); ++i) {
+			Recruit@ recruit = requests[i].GetRecruitByUnitId(ERecruitState::BUILT, unit.id);
+			if (recruit !is null) {
+				recruit.Assign(unit.id);
+				return requests[i];
+			}
+		}
+
 		Id defId = unit.circuitDef.id;
 		AIFloat3 unitPos = unit.GetPos(ai.frame);
 		for (uint i = 0; i < requests.length(); ++i) {
 			Request@ req = requests[i];
 			if (!unitPos.IsInRange(req.pos, req.gatherRange))
 				continue;
-			bool success;
-			Amount@ am = req.unitDefs.find(defId, success);
-			if (!success)
-				continue;
-			if (am.amount > am.assignedCount) {
-				// NOTE: Actual assignment takes place in C++ after return from AiMakeTask
-				am.assignedCount++;
+			Recruit@ recruit = req.GetNextRecruit(ERecruitState::RECRUITING, defId);
+			if (recruit !is null) {
+				recruit.Assign(unit.id);
 				return req;
 			}
 		}
@@ -486,7 +603,6 @@ class Manager {
 
 	private void UpdateSquadTask(Squad@ squad) {
 		if (squad.task is null) {
-			squad.state = ESquadState::CREATED;
 			@squad.task = squad.req.InitialTask();
 			@taskToSquad[squad.task.id] = squad;
 			ApplyDeferredParams(squad);
@@ -514,14 +630,12 @@ class Manager {
 		}
 	}
 
-	private void CheckSquadFinished(Squad@ squad, int assignedUnitNum) {
-		if (assignedUnitNum >= squad.req.unitNum && squad.state == ESquadState::CREATED) {
-			IFighterTask@ fighterTask = cast<IFighterTask>(squad.task);
-			fighterTask.isRegroupAllowed = true;
-			fighterTask.vipTargetId = squad.req.vipTargetId;
-			squad.state = ESquadState::FINISHED;
-			LuaMsg::mgr.SigSquadFinished(squad.req.squadId);
-		}
+	private void FinishSquad(Squad@ squad) {
+		IFighterTask@ fighterTask = cast<IFighterTask>(squad.task);
+		fighterTask.isRegroupAllowed = true;
+		fighterTask.vipTargetId = squad.req.vipTargetId;
+		squad.state = ESquadState::FINISHED;
+		LuaMsg::mgr.SigSquadFinished(squad.req.squadId);
 	}
 
 	// Invoked by Military::AiMakeTask
@@ -532,7 +646,8 @@ class Manager {
 
 		Squad@ squad = squads[req.squadId];
 		UpdateSquadTask(squad);
-		CheckSquadFinished(squad, squad.task.GetUnitCount() + 1);
+		if (!req.IsGathering())
+			FinishSquad(squad);
 
 		return squad.task;
 	}
@@ -550,8 +665,6 @@ class Manager {
 
 	private void RemoveSquad(Squad@ squad) {
 		squads.erase(squad.id);
-		if (squad.repeatFrame >= 0)
-			delayedSquads.removeAt(delayedSquads.findByRef(squad));
 		EndRetreat(squad);
 		if (squad.task !is null) {
 			taskToSquad.erase(squad.task.id);
@@ -589,22 +702,15 @@ class Manager {
 		if (!success)
 			return false;
 
-		// NOTE: The state of a squad that waits to regather is still FINISHED
+		if (squad.state != ESquadState::GATHERING)
+			return false;
 		if (squad.task is null) {
 			AiLog("Squad " + squadId + ": has no units yet and keeps gathering");
 			return false;
 		}
-		if (squad.state == ESquadState::FINISHED)
-			return false;
 
-		Request@ req = squad.req;
-		req.ClearForFinish();
-		for (auto it = req.unitDefs.begin(); it++;) {
-			Amount@ am = it.current_value();
-			am.assignedCount = am.amount;  // no more units join until the squad regathers
-		}
-		req.unitNum = squad.task.GetUnitCount();
-		CheckSquadFinished(squad, req.unitNum);
+		squad.req.ClearForFinish();
+		FinishSquad(squad);
 		return true;
 	}
 
@@ -615,15 +721,9 @@ class Manager {
 	}
 
 	private void RegatherSquad(Squad@ squad) {
-		Request@ req = squad.req;
-		for (auto it = req.unitDefs.begin(); it++;) {
-			Amount@ am = it.current_value();
-			am.assignedCount = 0;
-
-			CCircuitDef@ cdef = ai.GetCircuitDef(it.current_key());
-			PlaceOrder(squad, cdef, am);
-		}
-		requests.insertLast(req);
+		squad.state = ESquadState::GATHERING;
+		requests.insertLast(squad.req);
+		UpdateGathering(squad, false);
 	}
 
 	private void RepeatRequest(Squad@ squad) {
@@ -638,8 +738,8 @@ class Manager {
 		RemoveRequest(req, true);
 		int delayFrames = PickRepeatDelay(req);
 		if (delayFrames > 0) {
+			squad.state = ESquadState::DELAYED;
 			squad.repeatFrame = ai.frame + delayFrames;
-			delayedSquads.insertLast(squad);
 		} else {
 			RegatherSquad(squad);
 		}
@@ -647,15 +747,21 @@ class Manager {
 
 	// Invoked by Main::AiUpdate
 	void Update() {
-		for (uint i = 0; i < delayedSquads.length();) {
-			Squad@ squad = delayedSquads[i];
-			if (squad.repeatFrame > ai.frame) {
+		for (auto it = squads.begin(); it++;) {
+			Squad@ squad = it.current_value();
+			if (squad.state == ESquadState::DELAYED && squad.repeatFrame <= ai.frame)
+				RegatherSquad(squad);
+		}
+
+		for (uint i = 0; i < requests.length();) {
+			Request@ req = requests[i];
+			Squad@ squad = squads[req.squadId];
+			// NOTE: A new build-order waits for a factory. An order placed here replaces a lost one,
+			//       and a mission must not wait on a factory that may never be rebuilt.
+			if (squad.state == ESquadState::GATHERING)
+				UpdateGathering(squad, true);
+			if (i < requests.length() && requests[i] is req)  // the squad did not disband
 				++i;
-				continue;
-			}
-			delayedSquads.removeAt(i);
-			squad.repeatFrame = -1;
-			RegatherSquad(squad);
 		}
 
 		for (uint i = 0; i < retreatingSquads.length();) {
@@ -686,41 +792,38 @@ class Manager {
 		if (!success)
 			return false;
 
-		if (squad.repeatFrame < 0)  // a squad was disbanded already if it is waiting
+		if (squad.state != ESquadState::DELAYED)  // a squad was disbanded already if it is waiting
 			DisbandSquad(squad);
 		return true;
 	}
 
 	// Invoked by Factory::AiTaskRemoved done=false
 	void BuildOrderCanceled(IUnitTask@ task) {
-		bool success;
-		Request@ req = buildTaskToReq.find(task.id, success);
-		if (!success)
+		for (uint i = 0; i < requests.length(); ++i) {
+			Recruit@ recruit = requests[i].GetRecruitByTaskId(task.id);
+			if (recruit is null)
+				continue;
+
+			// NOTE: A destroyed factory is still registered here, so the next Update decides; Not invoked on exit.
+			recruit.recruitTaskId = -1;
+			recruit.state = ERecruitState::NEEDED;
 			return;
-
-		buildTaskToReq.erase(task.id);
-		req.recruitTasks.erase(task.id);
-
-		// NOTE: Alternative is to re-create task; Not invoked on exit.
-		req.unitNum--;
-		req.unitDefs[cast<IBuilderTask>(task).buildDef.id].assignedCount++;
-		Squad@ squad = squads[req.squadId];
-		if (squad.task is null) {
-			if (req.unitNum == 0)
-				DisbandSquad(squad);
-		} else
-			CheckSquadFinished(squad, squad.task.GetUnitCount());
+		}
 	}
 
 	// Invoked by Factory::AiTaskRemoved done=true
 	void BuildOrderFinished(IUnitTask@ task) {
-		bool success;
-		Request@ req = buildTaskToReq.find(task.id, success);
-		if (!success)
-			return;
+		for (uint i = 0; i < requests.length(); ++i) {
+			Recruit@ recruit = requests[i].GetRecruitByTaskId(task.id);
+			if (recruit is null)
+				continue;
 
-		buildTaskToReq.erase(task.id);
-		req.recruitTasks.erase(task.id);
+			recruit.recruitTaskId = -1;
+			CCircuitUnit@ unit = cast<IBuilderTask>(task).target;
+			recruit.state = (unit is null) ? ERecruitState::NEEDED : ERecruitState::BUILT;
+			recruit.unitId = (unit is null) ? -1 : unit.id;
+			return;
+		}
 	}
 
 	// Invoked by Military::AiTaskRemoved done=false
@@ -730,7 +833,12 @@ class Manager {
 		if (!success)
 			return false;
 
-		DisbandSquad(squad);
+		if (squad.state == ESquadState::GATHERING) {  // the next unit gets a new task
+			taskToSquad.erase(task.id);
+			@squad.task = null;
+			squad.req.ClearForNewTask();
+		} else
+			DisbandSquad(squad);
 		return true;
 	}
 
@@ -756,8 +864,10 @@ class Manager {
 		if (!success)
 			return false;
 
-		// NOTE: Alternative is to create build-task; and decrease am.assignedCount
-		squad.req.unitNum--;
+		// NOTE: Alternative is to create build-task
+		Recruit@ recruit = squad.req.GetRecruitByUnitId(ERecruitState::ASSIGNED, unit.id);
+		if (recruit !is null)
+			recruit.state = ERecruitState::REMOVED;
 		return true;
 	}
 
@@ -776,11 +886,13 @@ class Manager {
 			return false;
 
 		Request@ req = selSquad.req;
-		if (pendingSquads.contains(selSquad.id)) {
+		if (selSquad.state == ESquadState::CREATED) {
 			pendingSquads.erase(selSquad.id);
 			requests.insertLast(req);
 			squads.insert(selSquad.id, selSquad);
-		}
+		} else if (selSquad.state == ESquadState::DELAYED)
+			requests.insertLast(req);
+		selSquad.state = ESquadState::GATHERING;
 		req.ClearForCompose();
 
 		bool isFirstPass = true;
@@ -791,13 +903,9 @@ class Manager {
 			if (unit is null || IsIgnoreBuilder(unit.circuitDef, req.squadId))
 				continue;
 
-			Id unitDefId = unit.circuitDef.id;
-			bool success;
-			Amount@ am = req.unitDefs.find(unitDefId, success);
-			if (success)
-				am.assignedCount = ++am.amount;
-			else
-				req.unitDefs.insert(unitDefId, Amount(1, 1));
+			Recruit recruit(unit.circuitDef.id);
+			recruit.Assign(unitId);
+			req.recruits.insertLast(recruit);
 
 			UpdateSquadTask(selSquad);
 			if (isFirstPass) {
@@ -813,8 +921,7 @@ class Manager {
 			return false;
 		}
 
-		req.unitNum = selSquad.task.GetUnitCount();
-		CheckSquadFinished(selSquad, req.unitNum);
+		FinishSquad(selSquad);
 		return true;
 	}
 
@@ -1038,10 +1145,6 @@ class Manager {
 		LuaMsg::mgr.SigRoutePointReached(squad.id);
 	}
 
-	void ClearBuildTaskToReq(Id taskId) {
-		buildTaskToReq.erase(taskId);
-	}
-
 	void ClearTaskToSquad(Id taskId) {
 		taskToSquad.erase(taskId);
 	}
@@ -1052,9 +1155,7 @@ class Manager {
 
 	private map<Id, Squad@> squads;  // owner
 	private array<Request@> requests;  // owner
-	private map<Id, Request@> buildTaskToReq;  // CRecruitTask.id => Request
 	private map<Id, Squad@> taskToSquad;  // ISquadTask.id => Squad
-	private array<Squad@> delayedSquads;  // waiting to regather
 	private array<Squad@> retreatingSquads;  // on their way to the base
 
 	private Squad@ selSquad = null;  // Selected state

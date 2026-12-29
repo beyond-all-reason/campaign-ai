@@ -1581,7 +1581,7 @@ void CFactoryManager::Watchdog()
 	ZoneScopedN(__PRETTY_FUNCTION__);
 
 	auto checkIdler = [this](CCircuitUnit* unit) {
-		if (unit->GetTask()->GetType() == IUnitTask::Type::PLAYER) {
+		if (unit->GetTask()->GetType() == IUnitTask::Type::EXTERNAL) {
 			return;
 		}
 		if (!this->circuit->GetCallback()->Unit_HasCommands(unit->GetId())) {

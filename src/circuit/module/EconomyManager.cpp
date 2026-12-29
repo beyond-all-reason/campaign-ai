@@ -205,7 +205,7 @@ void CEconomyManager::InitHandlers()
 					// Force commander level 0 to morph
 					CCircuitUnit* unit = this->circuit->GetTeamUnit(unitId);
 					if ((unit != nullptr)
-						&& (unit->GetTask()->GetType() != IUnitTask::Type::PLAYER))
+						&& (unit->GetTask()->GetType() != IUnitTask::Type::EXTERNAL))
 					{
 						const std::map<std::string, std::string>& customParams = unit->GetCircuitDef()->GetDef()->GetCustomParams();
 						auto it = customParams.find("level");
@@ -1802,7 +1802,7 @@ void CEconomyManager::UpdateMorph()
 	auto it = morphees.begin();
 	while (it != morphees.end()) {
 		CCircuitUnit* unit = *it;
-		if ((unit->GetTask()->GetType() == IUnitTask::Type::PLAYER) ||
+		if ((unit->GetTask()->GetType() == IUnitTask::Type::EXTERNAL) ||
 			(unit->GetUnit()->GetHealth() < unit->GetUnit()->GetMaxHealth() * 0.8f))
 		{
 			++it;
