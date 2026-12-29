@@ -35,7 +35,6 @@ public:
 	// Script API
 	virtual void SetTargetPos(const springai::AIFloat3& pos) override;
 
-	bool IsScripted() const { return isScripted; }
 	const std::map<float, std::set<CCircuitUnit*>>& GetRangeUnits() const { return rangeUnits; }
 
 	virtual CCircuitUnit* GetLeader() const override { return leader; }
