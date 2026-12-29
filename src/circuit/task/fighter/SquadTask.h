@@ -59,7 +59,7 @@ private:
 
 	bool IsNearVipTarget() const;
 	bool IsMustRetaliate(CEnemyInfo* attacker) const;
-	void SetRetaliateTarget(CEnemyInfo* attacker);
+	void Retaliate(CEnemyInfo* attacker);
 
 protected:
 	ISquadTask* GetMergeTask();

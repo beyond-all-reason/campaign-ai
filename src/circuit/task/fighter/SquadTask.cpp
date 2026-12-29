@@ -110,7 +110,7 @@ void ISquadTask::OnUnitDamaged(CCircuitUnit* unit, CEnemyInfo* attacker)
 	if (IsMustDisengage(attacker)) {
 		Disengage();
 	} else if (IsMustRetaliate(attacker)) {
-		SetRetaliateTarget(attacker);
+		Retaliate(attacker);
 	}
 }
 
@@ -531,7 +531,7 @@ bool ISquadTask::IsMustRetaliate(CEnemyInfo* attacker) const
 		&& CanAttackTarget(cdef, attacker, circuit->GetMap(), heightLimit, cdef->GetTargetCategory());
 }
 
-void ISquadTask::SetRetaliateTarget(CEnemyInfo* attacker)
+void ISquadTask::Retaliate(CEnemyInfo* attacker)
 {
 	const int frame = manager->GetCircuit()->GetLastFrame();
 	retaliateFrame = frame;
