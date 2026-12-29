@@ -8,7 +8,7 @@ enum Priority {
 }
 
 enum Type {
-	NIL, PLAYER, IDLE, WAIT, RETREAT, BUILDER, FACTORY, FIGHTER
+	NIL, EXTERNAL, IDLE, WAIT, RETREAT, BUILDER, FACTORY, FIGHTER
 }
 
 enum RecruitType {

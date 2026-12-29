@@ -1813,7 +1813,7 @@ void CMilitaryManager::Watchdog()
 	ZoneScopedN(__PRETTY_FUNCTION__);
 
 	for (CCircuitUnit* unit : army) {
-		if (unit->GetTask()->GetType() == IUnitTask::Type::PLAYER) {
+		if (unit->GetTask()->GetType() == IUnitTask::Type::EXTERNAL) {
 			continue;
 		}
 		if (!circuit->GetCallback()->Unit_HasCommands(unit->GetId())) {

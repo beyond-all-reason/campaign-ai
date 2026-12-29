@@ -10,7 +10,7 @@
 #include "script/TaskModuleScript.h"
 #include "task/NilTask.h"
 #include "task/IdleTask.h"
-#include "task/PlayerTask.h"
+#include "task/ExternalTask.h"
 #include "task/RetreatTask.h"
 #include "unit/CircuitUnit.h"
 #include "CircuitAI.h"
@@ -23,7 +23,7 @@ ITaskModule::ITaskModule(CCircuitAI* circuit, IScript* script)
 		: IModule(circuit, script)
 		, nilTask(nullptr)
 		, idleTask(nullptr)
-		, playerTask(nullptr)
+		, externalTask(nullptr)
 		, updateIterator(0)
 		, taskId(0)
 		, metalPull(0.f)
@@ -35,7 +35,7 @@ ITaskModule::~ITaskModule()
 {
 	delete nilTask;
 	delete idleTask;
-	delete playerTask;
+	delete externalTask;
 
 	for (IUnitTask* task : updateTasks) {
 		task->ClearRelease();
@@ -46,7 +46,7 @@ void ITaskModule::Init()
 {
 	nilTask = new CNilTask(this);
 	idleTask = new CIdleTask(this);
-	playerTask = new CPlayerTask(this);
+	externalTask = new CExternalTask(this);
 }
 
 void ITaskModule::Release()
@@ -118,9 +118,9 @@ IUnitTask* ITaskModule::GetTaskById(int taskId) const
 	return nullptr;
 }
 
-void ITaskModule::AssignPlayerTask(CCircuitUnit* unit)
+void ITaskModule::AssignExternalTask(CCircuitUnit* unit)
 {
-	AssignTask(unit, playerTask);
+	AssignTask(unit, externalTask);
 }
 
 void ITaskModule::Resurrected(CCircuitUnit* unit)
