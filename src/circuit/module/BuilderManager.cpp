@@ -127,7 +127,7 @@ void CBuilderManager::InitHandlers()
 
 		if (!unit->GetCircuitDef()->IsAttacker()
 			&& !unit->GetCircuitDef()->IsAbleToFly()
-			&& (militaryMgr->GetTasks(IFighterTask::FightType::GUARD).size() < militaryMgr->GetGuardTaskNum()))
+			&& (militaryMgr->GetUnscriptedTaskCount(IFighterTask::FightType::GUARD) < militaryMgr->GetGuardTaskNum()))
 		{
 			militaryMgr->Enqueue(TaskF::Guard(unit->GetId()));
 		}
