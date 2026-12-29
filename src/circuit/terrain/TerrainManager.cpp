@@ -817,6 +817,9 @@ bool CTerrainManager::ResignAllyBuilding(CCircuitUnit* unit)
 	auto it = markedAllies.cbegin();
 	while (it != markedAllies.cend()) {
 		if (it->unitId == unit->GetId()) {
+			if (it->cdef->IsBuilder()) {
+				MarkZoneAlly(it->pos, false);
+			}
 			markedAllies.erase(it);
 			return true;
 		}
