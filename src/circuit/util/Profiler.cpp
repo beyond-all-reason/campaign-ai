@@ -57,6 +57,11 @@ decltype(CProfiler::nameIntentDictFloat) CProfiler::nameIntentDictFloat;
 void CProfiler::InitNames(int skirmishAIId)
 {
 	++numInit;
+#if defined(TRACY_ENABLE) && defined(TRACY_MANUAL_LIFETIME)
+	if (numInit == 1) {
+		tracy::StartupProfiler();
+	}
+#endif
 	const size_t numAIs = skirmishAIId + 1;
 	if (numAIs > nameEventUpdate.size()) {
 		nameEventInit.resize(numAIs);
@@ -190,6 +195,11 @@ void CProfiler::ReleaseNames(int skirmishAIId)
 	decltype(nameIntentFloat)().swap(nameIntentFloat);
 	decltype(nameIntentArrayFloat)().swap(nameIntentArrayFloat);
 	decltype(nameIntentDictFloat)().swap(nameIntentDictFloat);
+
+#if defined(TRACY_ENABLE) && defined(TRACY_MANUAL_LIFETIME)
+	// Tracy threads must stop before the library unloads, or the unload deadlocks (at least on Windows).
+	tracy::ShutdownProfiler();
+#endif
 }
 
 } /* namespace circuit */

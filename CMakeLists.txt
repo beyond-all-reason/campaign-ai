@@ -98,7 +98,7 @@ if    (BUILD_Cpp_AIWRAPPER)
 			get_target_property(TRACY_SOURCES Tracy::TracyClient SOURCES)
 			set(additionalSources ${additionalSources} ${TRACY_SOURCES})
 			set(additionalCompileFlags "${additionalCompileFlags} -DTRACY_ENABLE -DTRACY_ON_DEMAND -DTRACY_CALLSTACK=10 -DTRACY_NO_CALLSTACK_INLINES")
-			set(additionalCompileFlags "${additionalCompileFlags} -DTRACY_NO_BROADCAST -DTRACY_NO_FRAME_IMAGE -DTRACY_NO_SYSTEM_TRACING")  # -DTRACY_NO_SAMPLING
+			set(additionalCompileFlags "${additionalCompileFlags} -DTRACY_NO_BROADCAST -DTRACY_NO_FRAME_IMAGE -DTRACY_NO_SYSTEM_TRACING -DTRACY_DELAYED_INIT -DTRACY_MANUAL_LIFETIME")  # -DTRACY_NO_SAMPLING
 		endif ()
 	endif ()
 	configure_native_skirmish_ai(mySourceDirRel additionalSources additionalCompileFlags additionalLibraries)

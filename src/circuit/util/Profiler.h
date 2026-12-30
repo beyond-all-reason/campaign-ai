@@ -52,10 +52,10 @@ public:
 
 		const auto srcloc = tracy::Profiler::AllocSourceLocation( line, source, function, name.c_str(), name.size(), color );
 
-		TracyQueuePrepare( tracy::QueueType::ZoneBeginAllocSrcLoc );
+		TracyQueuePrepareC( tracy::QueueType::ZoneBeginAllocSrcLoc );
 		tracy::MemWrite( &item->zoneBegin.time, tracy::Profiler::GetTime() );
 		tracy::MemWrite( &item->zoneBegin.srcloc, srcloc );
-		TracyQueueCommit( zoneBeginThread );
+		TracyQueueCommitC( zoneBeginThread );
 #endif
 	}
 	static inline void TracyZoneText(const std::string& text) {
@@ -71,10 +71,10 @@ public:
 
 		auto ptr = (char*)tracy::tracy_malloc( text.size() );
 		memcpy( ptr, text.c_str(), text.size() );
-		TracyQueuePrepare( tracy::QueueType::ZoneText );
+		TracyQueuePrepareC( tracy::QueueType::ZoneText );
 		tracy::MemWrite( &item->zoneTextFat.text, (uint64_t)ptr );
 		tracy::MemWrite( &item->zoneTextFat.size, (uint16_t)text.size() );
-		TracyQueueCommit( zoneTextFatThread );
+		TracyQueueCommitC( zoneTextFatThread );
 #endif
 	}
 	static inline void TracyZoneEnd() {
@@ -90,9 +90,9 @@ public:
 		}
 	#endif
 
-		TracyQueuePrepare( tracy::QueueType::ZoneEnd );
+		TracyQueuePrepareC( tracy::QueueType::ZoneEnd );
 		tracy::MemWrite( &item->zoneEnd.time, tracy::Profiler::GetTime() );
-		TracyQueueCommit( zoneEndThread );
+		TracyQueueCommitC( zoneEndThread );
 #endif
 	}
 
