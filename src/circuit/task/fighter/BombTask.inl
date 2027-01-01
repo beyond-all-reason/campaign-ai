@@ -19,7 +19,7 @@ bool CAttackTask::CanAssignToBomber(CCircuitUnit* unit) const
 
 void CAttackTask::UpdateBomber()
 {
-	if (!UpdateSquad(0, true, NO_SPEED_LIMIT)) {
+	if (!UpdateSquad(0, NO_SPEED_LIMIT)) {
 		return;
 	}
 

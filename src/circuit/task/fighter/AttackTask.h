@@ -34,7 +34,7 @@ private:
 	// Attack role and the squad steps the roles share, in AttackTask.cpp:
 	bool CanAssignToAttack(CCircuitUnit* unit) const;
 	bool IsNearLeader(CCircuitUnit* unit) const;
-	bool UpdateSquad(int executePhase, bool isFightRegroup, float pathSpeed);
+	bool UpdateSquad(int executePhase, float pathSpeed);
 	void UpdateAttack();
 	void OnSquadIdle(CCircuitUnit* unit);
 	void OnAttackAssigned(CCircuitUnit* unit);
@@ -59,18 +59,13 @@ private:
 	// Anti-air role, in AntiAirTask.inl:
 	bool CanAssignToAntiAir(CCircuitUnit* unit) const;
 	void UpdateAntiAir();
-	void OnAntiAirIdle(CCircuitUnit* unit);
-	void OnAntiAirDamaged(CCircuitUnit* unit, CEnemyInfo* attacker);
 	NSMicroPather::HitFunc GetAntiAirHitTest() const;
 	void FindAntiAirTarget();
-	void FallbackAntiAirDisengage();
-	void ApplyAntiAirDisengagePath(const CQueryPathSingle* query);
 	void ApplyAntiAirTargetPath(const CQueryPathSingle* query);
 	void FallbackAntiAirSafePos();
 	void ApplyAntiAirSafePos(const CQueryPathMulti* query);
 	void FallbackAntiAirCommPos();
 	void FallbackAntiAir();
-	void ApplyAntiAirDamagedPath(const CQueryPathMulti* query);
 
 	// Artillery role, in ArtilleryTask.inl; each unit acts alone:
 	bool CanAssignToArtillery(CCircuitUnit* unit) const;
