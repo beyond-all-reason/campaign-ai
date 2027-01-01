@@ -390,9 +390,9 @@ bool ISquadTask::IsMustDisengage(CEnemyInfo* attacker) const
 
 void ISquadTask::Disengage()
 {
-//	if (!IsQueryReady(unit)) {
-//		return;
-//	}
+	if (!IsQueryReady(leader)) {
+		return;
+	}
 
 	CCircuitAI* circuit = manager->GetCircuit();
 	const AIFloat3& startPos = leader->GetPos(circuit->GetLastFrame());
