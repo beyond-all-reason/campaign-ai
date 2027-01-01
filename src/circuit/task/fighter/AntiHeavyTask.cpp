@@ -109,7 +109,7 @@ void CAntiHeavyTask::RemoveAssignee(CCircuitUnit* unit)
 
 void CAntiHeavyTask::Start(CCircuitUnit* unit)
 {
-	if (IsInterrupted() || (State::ENGAGE == state)) {
+	if (State::ROAM != state) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {

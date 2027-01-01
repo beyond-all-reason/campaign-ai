@@ -93,7 +93,7 @@ void CRaidTask::RemoveAssignee(CCircuitUnit* unit)
 
 void CRaidTask::Start(CCircuitUnit* unit)
 {
-	if (IsInterrupted() || (State::ENGAGE == state)) {
+	if (State::ROAM != state) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {

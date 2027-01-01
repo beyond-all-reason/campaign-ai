@@ -151,7 +151,7 @@ void CAttackTask::Start(CCircuitUnit* unit)
 		ExecuteArtillery(unit);
 		return;
 	}
-	if (IsInterrupted() || (State::ENGAGE == state)) {
+	if (State::ROAM != state) {
 		return;
 	}
 	if (!pPath->posPath.empty()) {
