@@ -1637,18 +1637,7 @@ void CMilitaryManager::SetUpdateEnabled(bool isEnabled)
 {
 	isUpdateStarted = true;
 
-	if (isEnabled) {
-		EnableUpdate(1, 1);
-		return;
-	}
-
-	DisableUpdate();
-	const std::array<IFighterTask::FightType, 2> types = {IFighterTask::FightType::ATTACK, IFighterTask::FightType::DEFEND};
-	for (IFighterTask::FightType type : types) {
-		for (IFighterTask* task : GetTasks(type)) {
-			static_cast<ISquadTask*>(task)->StopRetaliate();
-		}
-	}
+	isEnabled ? EnableUpdate(1, 1) : DisableUpdate();
 }
 
 void CMilitaryManager::SetWatchdogEnabled(bool isEnabled)

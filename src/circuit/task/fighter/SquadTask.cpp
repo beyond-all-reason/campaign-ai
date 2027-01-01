@@ -567,7 +567,9 @@ bool ISquadTask::UpdateRetaliate()
 	if (isTimeout || IsNearVipTarget()
 		|| geom::is_in_range(groupPos, leader->GetPos(frame), DEFAULT_SLACK * 2))
 	{
-		StopRetaliate();
+		retaliateTargetId = -1;
+		Gather(groupPos);
+		state = State::ROAM;
 		return false;
 	}
 
@@ -577,16 +579,6 @@ bool ISquadTask::UpdateRetaliate()
 		Gather(groupPos);
 	}
 	return true;
-}
-
-void ISquadTask::StopRetaliate()
-{
-	retaliateTargetId = -1;
-	if (State::RETALIATE != state) {
-		return;
-	}
-	Gather(groupPos);
-	state = State::ROAM;
 }
 
 void ISquadTask::UpdateInterrupt()
